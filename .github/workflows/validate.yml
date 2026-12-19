@@ -1,0 +1,44 @@
+# Validasi statis tanpa cluster: semua overlay kustomize ter-build dan sesuai skema Kubernetes; Dockerfile lolos hadolint.
+name: validate
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        overlay: [demo, s1, s2, s2-nt2, s3-1x4, s3-2x2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz -C /usr/local/bin kubeconform
+      - name: Build overlay
+        run: kubectl kustomize k8s/overlays/${{ matrix.overlay }} > /tmp/out.yaml
+      - name: Validasi skema
+        run: kubeconform -strict -ignore-missing-schemas -summary /tmp/out.yaml
+
+  dockerfiles:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [api, web, nlp-service, llm-service]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: docker/${{ matrix.file }}.Dockerfile
+          # DL3008/DL3013/DL3059: pin versi apt/pip dan RUN berurutan; uvicorn akan pindah ke pyproject.toml (Fajar), lalu DL3013 bisa dihapus
+          ignore: DL3008,DL3013,DL3059
+          failure-threshold: warning
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -e SC1090 docker/llm/pull-model.sh k8s/create-secrets.sh

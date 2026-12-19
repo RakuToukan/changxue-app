@@ -1,6 +1,6 @@
 # ChàngXué: api, aplikasi, dan resource management
 
-Implementasi PRD Rakha. Belajar Mandarin dari lagu YouTube: tempel tautan → lirik LRCLIB → pinyin + level HSK + terjemahan Indonesia → kartu SM-2.
+Belajar Mandarin dari lagu YouTube: tempel tautan → lirik LRCLIB → pinyin + level HSK + terjemahan Indonesia → kartu SM-2.
 
 | Folder | Isi |
 | --- | --- |

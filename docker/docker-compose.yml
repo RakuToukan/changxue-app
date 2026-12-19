@@ -6,10 +6,13 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?isi di docker/.env}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?isi di docker/.env}
+    restart: unless-stopped
     volumes: ["mongo-data:/data/db"]
     healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"], interval: 5s, retries: 12 }
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]   # sama dengan k8s: job antrean bertahan saat restart
+    restart: unless-stopped
     volumes: ["redis-data:/data"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 12 }
   llm-service:
@@ -19,6 +22,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:?isi di docker/.env}
       NUM_THREAD: ${NUM_THREAD:-}
     command: ["sh", "-c", "pull-model.sh && exec ollama serve"]
+    restart: unless-stopped
     volumes: ["llm-models:/models"]
     healthcheck: { test: ["CMD-SHELL", "ollama list | grep -q changxue"], interval: 10s, retries: 60, start_period: 60s }
   nlp-service:
@@ -28,6 +32,9 @@ services:
       LLM_URL: http://llm-service:11434
       LLM_MODEL: changxue
     depends_on: { llm-service: { condition: service_healthy } }
+    restart: unless-stopped
+    # ASUMSI kontrak Fajar: GET /healthz di port 8000. Image slim tidak punya curl, jadi pakai python.
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"], interval: 10s, timeout: 5s, retries: 6, start_period: 20s }
   api:
     build: { context: .., dockerfile: docker/api.Dockerfile }
     image: changxue/api:dev
@@ -43,6 +50,9 @@ services:
       mongodb: { condition: service_healthy }
       redis: { condition: service_healthy }
     stop_grace_period: 30s
+    restart: unless-stopped
+    # Image slim tanpa curl; Node 22 punya fetch bawaan.
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 10s, timeout: 5s, retries: 6, start_period: 15s }
   web:
     build:
       context: ..
@@ -50,6 +60,9 @@ services:
       args: { API_URL: "${WEB_API_URL:-http://localhost:5000}" }
     image: changxue/web:dev
     ports: ["8080:8080"]
+    restart: unless-stopped
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"], interval: 10s, timeout: 3s, retries: 5 }
   mlflow:
     image: ghcr.io/mlflow/mlflow:latest   # milik Rafif; pin versi bersama mlops/
     command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
