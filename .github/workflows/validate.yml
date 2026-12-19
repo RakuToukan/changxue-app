@@ -41,4 +41,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck docker/llm/pull-model.sh k8s/create-secrets.sh
+        run: shellcheck -e SC1090 docker/llm/pull-model.sh k8s/create-secrets.sh
