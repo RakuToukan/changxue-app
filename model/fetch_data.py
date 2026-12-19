@@ -19,7 +19,7 @@ import zipfile
 from hsk_lib import DATA, SERVICE_DATA
 
 HSK_URL = "https://raw.githubusercontent.com/drkameleon/complete-hsk-vocabulary/main/complete.json"
-CEDICT_URL = "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mac.txt.gz"
+CEDICT_URL = "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz"
 UNIHAN_URL = "https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip"
 FLORES_URL = "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz"
 
@@ -69,5 +69,6 @@ def flores() -> None:
 
 
 if __name__ == "__main__":
-    for step in (hsk_words, cedict, strokes, flores):
+    # Daftar HSK memakai data/hsk-level-N.json milik tim (python model/import_hsk.py); hsk_words() hanya cadangan.
+    for step in (cedict, strokes, flores):
         step()

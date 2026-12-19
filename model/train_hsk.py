@@ -22,7 +22,28 @@ from hsk_lib import DATA, FEATURE_NAMES, RESULTS, SERVICE_DATA, SEED, build_matr
 from nlp_service.resources import Resources
 
 
-def train(words: dict[str, int], res: Resources, seed: int = SEED, lgb_params: dict | None = None):
+GRID = [{"num_leaves": nl, "class_weight": cw, "n_estimators": 300, "learning_rate": 0.03}
+        for nl in (7, 15, 31) for cw in ("balanced", None)]
+
+
+def tune(X: np.ndarray, y: np.ndarray, seed: int, grid=GRID, folds: int = 5) -> tuple[dict, list[dict]]:
+    """Pilih hiperparameter LightGBM dengan CV stratified di data LATIH saja (data uji tidak disentuh)."""
+    from sklearn.model_selection import StratifiedKFold
+
+    base = {"objective": "multiclass", "min_child_samples": 10, "subsample": 0.8, "subsample_freq": 1,
+            "colsample_bytree": 0.8, "random_state": seed, "verbose": -1}
+    log = []
+    for g in grid:
+        accs = []
+        for a, b in StratifiedKFold(folds, shuffle=True, random_state=seed).split(X, y):
+            m = lgb.LGBMClassifier(**base, **g).fit(X[a], y[a], categorical_feature=[FEATURE_NAMES.index("pos")])
+            accs.append(float((m.predict(X[b]) == y[b]).mean()))
+        log.append({**g, "cv_accuracy": float(np.mean(accs))})
+    best = max(log, key=lambda r: r["cv_accuracy"])
+    return {k: v for k, v in best.items() if k != "cv_accuracy"}, log
+
+
+def train(words: dict[str, int], res: Resources, seed: int = SEED, lgb_params: dict | None = None, do_tune: bool = False):
     tr, te = split_words(words, seed)
     full_chars = char_levels_from(tr, words)
     # Latih: fitur level karakter leave-one-out. Uji: level karakter dari kata latih saja.
@@ -35,6 +56,9 @@ def train(words: dict[str, int], res: Resources, seed: int = SEED, lgb_params: d
     lr = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
                        LogisticRegression(max_iter=2000, class_weight="balanced", random_state=seed))
     lr.fit(X_tr, y_tr)
+    tuning = None
+    if do_tune:
+        lgb_params, tuning = tune(X_tr, y_tr, seed)
     params = {"n_estimators": 400, "learning_rate": 0.05, "num_leaves": 31, "min_child_samples": 10,
               "subsample": 0.8, "subsample_freq": 1, "colsample_bytree": 0.8, "class_weight": "balanced",
               "random_state": seed, "verbose": -1, **(lgb_params or {})}
@@ -45,6 +69,7 @@ def train(words: dict[str, int], res: Resources, seed: int = SEED, lgb_params: d
         "lightgbm": metrics(y_te, gbm.predict(X_te) + 1),
         "feature_importance": dict(zip(FEATURE_NAMES, map(int, gbm.booster_.feature_importance("gain")))),
         "split": {"train": len(tr), "test": len(te)},
+        "tuning_cv": tuning,
     }
     return gbm, out, full_chars, (tr, te), params
 
@@ -52,10 +77,11 @@ def train(words: dict[str, int], res: Resources, seed: int = SEED, lgb_params: d
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--no-tune", action="store_true", help="lewati pemilihan hiperparameter lewat CV")
     a = ap.parse_args()
     words = load_words()
     res = Resources.load(SERVICE_DATA)
-    gbm, out, chars, (tr, te), params = train(words, res, a.seed)
+    gbm, out, chars, (tr, te), params = train(words, res, a.seed, do_tune=not a.no_tune)
 
     SERVICE_DATA.mkdir(parents=True, exist_ok=True)
     DATA.mkdir(parents=True, exist_ok=True)
@@ -69,6 +95,9 @@ def main() -> None:
     for name in ("logreg", "lightgbm"):
         m = out[name]
         print(f"{name:9s} acc={m['accuracy']:.3f}  ±1={m['accuracy_pm1']:.3f}  3kelas={m['accuracy_3class']:.3f}  n={m['n']}")
+    if out["tuning_cv"]:
+        print("CV (data latih):", *[f"nl={r['num_leaves']} cw={r['class_weight']} acc={r['cv_accuracy']:.3f}" for r in out["tuning_cv"]], sep="\n  ")
+        print("terpilih:", params)
     print("confusion matrix (baris=asli, kolom=prediksi, level 1-6):")
     for row in out["lightgbm"]["confusion_matrix"]:
         print("  ", row)

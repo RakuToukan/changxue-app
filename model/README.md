@@ -20,7 +20,7 @@ Tag, ukuran, dan kebutuhan RAM di atas adalah perkiraan sebelum model ditarik da
 
 | Data | Sumber | Lisensi | Baris | Split |
 | --- | --- | --- | --- | --- |
-| Daftar kata HSK 2.0 (level 1-6) | `drkameleon/complete-hsk-vocabulary` (GitHub), tag `old-N` | **verifikasi sebelum laporan** | diisi `fetch_data.py` (≈ 5.000) | 80/20 stratified per level, seed 42, tiap kata unik sehingga kata uji tidak ada di latih (`model/data/hsk_split.json`) |
+| Daftar kata HSK 2.0 (level 1-6) | `data/hsk-level-1..6.json` milik tim (asal dan lisensi **isi dan verifikasi sebelum laporan**), dikonversi `model/import_hsk.py` | **belum diketahui** | 4.993 kata unik (150/147/298/598/1.300/2.500) | 80/20 stratified per level, seed 42, tiap kata unik sehingga kata uji tidak ada di latih (`model/data/hsk_split.json`) |
 | Kamus | CC-CEDICT (MDBG) | CC BY-SA 4.0 | ≈ 120 rb entri | tidak dibagi |
 | Jumlah goresan | Unicode Unihan `kTotalStrokes` | Unicode License | ≈ 90 rb karakter | tidak dibagi |
 | Uji terjemahan | FLORES-200 devtest, `zho_Hans` → `ind_Latn` | CC BY-SA 4.0 | 200 kalimat pertama | semuanya uji |
@@ -43,7 +43,8 @@ Dari root repo, dengan Python 3.11+:
 ```bash
 pip install -e "nlp-service[train,dev]"
 export MLFLOW_TRACKING_URI=http://localhost:5001      # server milik Rafif; kosong = tidak dicatat
-python model/fetch_data.py                            # sekali
+python model/import_hsk.py                            # data/hsk-level-N.json → hsk_words.json
+python model/fetch_data.py                            # CC-CEDICT, goresan, FLORES-200 (sekali)
 python model/train_hsk.py                             # latih LR + LightGBM, simpan model
 python model/eval_hsk.py                              # evaluasi ulang pada split yang sama
 python model/eval_song_level.py                       # butuh model/data/songs_annotated.jsonl
