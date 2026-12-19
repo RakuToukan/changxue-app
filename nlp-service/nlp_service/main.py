@@ -123,9 +123,9 @@ def build_app(state: dict | None = None) -> FastAPI:
         sl = song_level(all_levels)
         return AnalyzeOut(lines=lines, song_level=sl, category=category_of(sl), level_distribution=distribution(all_levels))
 
-    async def _translate(request: Request, lines: list[str]) -> tuple[list[str], dict[str, str]]:
-        words = list(dict.fromkeys(w for line in lines for w in segment_line(line)))[:60]
-        return await request.app.state.llm.translate(lines, words)
+    async def _translate(request: Request, lines: list[str], with_meanings: bool = True) -> tuple[list[str], dict[str, str]]:
+        words = list(dict.fromkeys(w for line in lines for w in segment_line(line)))[:60] if with_meanings else []
+        return await request.app.state.llm.translate(lines, words, with_meanings)
 
     @app.post("/v1/translate", response_model=TranslateOut)
     async def translate(body: LinesIn, request: Request):
@@ -145,7 +145,7 @@ def build_app(state: dict | None = None) -> FastAPI:
     async def translate_line(body: LineIn, request: Request):
         if not segment_line(body.line):
             raise HTTPException(422, {"code": "NO_HANZI", "message": "baris tidak berisi Hanzi"})
-        tr, _ = await _translate(request, [body.line])
+        tr, _ = await _translate(request, [body.line], with_meanings=False)
         return TranslateLineOut(translation=tr[0])
 
     return app

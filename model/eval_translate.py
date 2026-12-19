@@ -34,20 +34,30 @@ async def run(a) -> dict:
     hyp, times, fails = [], [], 0
     async with httpx.AsyncClient(base_url=a.ollama_url) as c:
         tr = OllamaTranslator(c, a.model, prompt, a.timeout, a.num_thread)
+        # Pemanasan: panggilan pertama memuat model ke RAM (bisa > 60 dtk). Tidak ikut diukur.
+        t0 = time.perf_counter()
+        try:
+            await OllamaTranslator(c, a.model, prompt, max(a.timeout, 300), a.num_thread).translate(["你好"], ["你好"])
+            print(f"pemanasan selesai {time.perf_counter() - t0:.1f}s (tidak dihitung)")
+        except LlmError as e:
+            print(f"[peringatan] pemanasan gagal: {e.code}: {e}")
         groups = [[i] for i in range(len(src))] if a.mode == "line" else [list(range(i, min(i + 10, len(src)))) for i in range(0, len(src), 10)]
         out = [""] * len(src)
         for g in groups:
             lines = [src[i] for i in g]
-            words = list(dict.fromkeys(w for l in lines for w in segment_line(l)))[:60]
+            line_mode = a.mode == "line"  # satu baris = tanpa arti kata, sama seperti /v1/translate/line
+            words = [] if line_mode else list(dict.fromkeys(w for l in lines for w in segment_line(l)))[:60]
             t0 = time.perf_counter()
             try:
-                res, _ = await tr.translate(lines, words)
+                res, _ = await tr.translate(lines, words, with_meanings=not line_mode)
                 for i, t in zip(g, res):
                     out[i] = t
             except LlmError as e:
                 fails += 1
-                print(f"[gagal] {e.code}: {e}")
-            times.append((time.perf_counter() - t0) / len(g))  # detik per baris
+                print(f"[gagal] baris {g[0]}: {e.code}: {e}")
+            times.append((time.perf_counter() - t0) / len(g))  # detik per baris (baris gagal dihitung sebesar timeout)
+            if len(times) % 20 == 0:
+                print(f"  {len(times)}/{len(groups)} selesai, rata-rata {statistics.fmean(times):.2f}s")
         hyp = out
     bleu = sacrebleu.corpus_bleu(hyp, [ref])
     ts = sorted(times)

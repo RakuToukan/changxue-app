@@ -49,12 +49,25 @@ class Resources:
     def load(cls, data_dir: Path) -> "Resources":
         jieba.dt.tmp_dir = tempfile.gettempdir()  # /tmp di container: satu-satunya tempat tulis (cache jieba)
         jieba.initialize()
+        # Muat konverter aksara & frekuensi sekarang: dependensi yang hilang harus membuat startup gagal
+        # (pod CrashLoop, terlihat jelas), bukan membuat setiap permintaan 500.
+        from .segment import to_simplified
+
+        to_simplified("测试")
+        cls.word_zipf("测试")
         return cls(
             hsk_words={k: int(v) for k, v in _load_json(data_dir / "hsk_words.json").items()},
             char_levels={k: float(v) for k, v in _load_json(data_dir / "char_levels.json").items()},
             strokes={k: int(v) for k, v in _load_json(data_dir / "strokes.json").items()},
             n_meanings=parse_cedict(data_dir / "cedict_ts.u8"),
         )
+
+    @staticmethod
+    def word_zipf(w: str) -> float:
+        """Frekuensi Zipf korpus campuran (wordfreq): lebih akurat daripada kamus frekuensi bawaan jieba."""
+        from wordfreq import zipf_frequency
+
+        return zipf_frequency(w, "zh")
 
     def word_log_freq(self, w: str) -> float:
         return math.log1p(jieba.dt.FREQ.get(w) or 0)

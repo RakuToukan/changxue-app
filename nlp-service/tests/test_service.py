@@ -27,7 +27,7 @@ class FakeLlm:
     def __init__(self):
         self.calls = []
 
-    async def translate(self, lines, words):
+    async def translate(self, lines, words, with_meanings=True):
         self.calls.append((lines, words))
         return [f"T:{l}" for l in lines], {w: f"arti-{w}" for w in words}
 
@@ -123,7 +123,7 @@ def test_translate_skips_non_hanzi_lines():
 
 def test_translate_line_and_errors():
     class Boom(FakeLlm):
-        async def translate(self, lines, words):
+        async def translate(self, lines, words, with_meanings=True):
             raise LlmError("timeout", "LLM_TIMEOUT")
 
     c, _ = make_client()
@@ -177,3 +177,30 @@ async def test_ollama_client_timeout_maps_to_error():
         with pytest.raises(LlmError) as e:
             await OllamaTranslator(c, "m", {"system": "S", "examples": []}, 5, None).translate(["你好"], [])
     assert e.value.code == "LLM_TIMEOUT"
+
+
+def test_token_budget_grows_with_words_and_lines():
+    from nlp_service.llm import token_budget
+
+    assert token_budget(1, 20) >= 120 + 24 * 20          # arti 20 kata muat, tidak terpotong
+    assert token_budget(10, 60) > token_budget(10, 0) > token_budget(1, 0)
+
+
+def test_line_mode_has_no_meanings_in_schema_or_examples():
+    ex = {"system": "S", "examples": [{"lines": ["x"], "words": ["y"], "output": {"translations": ["z"], "meanings": {"y": "w"}}}]}
+    sch = schema(1, with_meanings=False)
+    assert list(sch["properties"]) == ["translations"] and sch["required"] == ["translations"]
+    msgs = build_messages(ex, ["a"], ["b"], with_meanings=False)
+    assert "words" not in msgs[1]["content"] and "meanings" not in msgs[2]["content"] and "words" not in msgs[3]["content"]
+
+
+def test_traditional_is_converted_to_simplified():
+    from nlp_service.segment import to_simplified
+
+    assert to_simplified("讓我們一起為愛怎麼樣") == "让我们一起为爱怎么样"
+    assert segment_line("讓我們一起為愛") == segment_line("让我们一起为爱")
+    c, _ = make_client()
+    with c:
+        t = c.post("/v1/analyze", json={"lines": ["我想你"]}).json()["lines"][0]["tokens"]
+        t2 = c.post("/v1/analyze", json={"lines": ["我想你"]}).json()["lines"][0]["tokens"]
+    assert t == t2

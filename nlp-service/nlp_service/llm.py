@@ -18,27 +18,33 @@ class LlmError(Exception):
         self.code, self.transient = code, transient
 
 
-def schema(n_lines: int) -> dict:
-    return {
-        "type": "object",
-        "properties": {
-            "translations": {"type": "array", "items": {"type": "string"}, "minItems": n_lines, "maxItems": n_lines},
-            "meanings": {"type": "object", "additionalProperties": {"type": "string"}},
-        },
-        "required": ["translations", "meanings"],
-    }
+def schema(n_lines: int, with_meanings: bool = True) -> dict:
+    props = {"translations": {"type": "array", "items": {"type": "string"}, "minItems": n_lines, "maxItems": n_lines}}
+    if with_meanings:
+        props["meanings"] = {"type": "object", "additionalProperties": {"type": "string"}}
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+
+
+def token_budget(n_lines: int, n_words: int) -> int:  # n_words = 0 bila tanpa arti kata
+    """Batas token keluaran: terjemahan per baris + arti per kata (kunci Hanzi memakai beberapa token)
+    + sisa. Batas terlalu kecil memotong JSON di tengah dan menghasilkan LLM_BAD_OUTPUT."""
+    return 120 * max(1, n_lines) + 24 * n_words + 128
 
 
 def load_prompt(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def build_messages(prompt: dict, lines: list[str], words: list[str]) -> list[dict]:
+def build_messages(prompt: dict, lines: list[str], words: list[str], with_meanings: bool = True) -> list[dict]:
+    """Tanpa arti kata (mode satu baris), contoh few-shot juga hanya berisi terjemahan agar format konsisten."""
     msgs: list[dict] = [{"role": "system", "content": prompt["system"]}]
     for ex in prompt["examples"]:
-        msgs.append({"role": "user", "content": json.dumps({"lines": ex["lines"], "words": ex["words"]}, ensure_ascii=False)})
-        msgs.append({"role": "assistant", "content": json.dumps(ex["output"], ensure_ascii=False)})
-    msgs.append({"role": "user", "content": json.dumps({"lines": lines, "words": words}, ensure_ascii=False)})
+        user = {"lines": ex["lines"], "words": ex["words"]} if with_meanings else {"lines": ex["lines"]}
+        out = ex["output"] if with_meanings else {"translations": ex["output"]["translations"]}
+        msgs.append({"role": "user", "content": json.dumps(user, ensure_ascii=False)})
+        msgs.append({"role": "assistant", "content": json.dumps(out, ensure_ascii=False)})
+    user = {"lines": lines, "words": words} if with_meanings else {"lines": lines}
+    msgs.append({"role": "user", "content": json.dumps(user, ensure_ascii=False)})
     return msgs
 
 
@@ -60,14 +66,14 @@ class OllamaTranslator:
     def __init__(self, client: httpx.AsyncClient, model: str, prompt: dict, timeout: float, num_thread: int | None) -> None:
         self.client, self.model, self.prompt, self.timeout, self.num_thread = client, model, prompt, timeout, num_thread
 
-    async def _chat(self, lines: list[str], words: list[str]) -> str:
-        options: dict = {"temperature": 0, "num_predict": 128 * max(1, len(lines))}
+    async def _chat(self, lines: list[str], words: list[str], with_meanings: bool) -> str:
+        options: dict = {"temperature": 0, "num_predict": token_budget(len(lines), len(words) if with_meanings else 0)}
         if self.num_thread:
             options["num_thread"] = self.num_thread
         body = {
             "model": self.model, "stream": False, "keep_alive": "30m",
-            "messages": build_messages(self.prompt, lines, words),
-            "format": schema(len(lines)), "options": options,
+            "messages": build_messages(self.prompt, lines, words, with_meanings),
+            "format": schema(len(lines), with_meanings), "options": options,
         }
         LLM_REQUESTS.inc()
         t0 = time.perf_counter()
@@ -88,11 +94,12 @@ class OllamaTranslator:
             LLM_TOKENS_PER_SECOND.set(j["eval_count"] / (j["eval_duration"] / 1e9))
         return j.get("message", {}).get("content", "")
 
-    async def translate(self, lines: list[str], words: list[str]) -> tuple[list[str], dict[str, str]]:
-        """Satu kali coba ulang jika JSON tidak valid (PRD). Timeout/jaringan tidak di-retry di sini: api yang retry job."""
+    async def translate(self, lines: list[str], words: list[str], with_meanings: bool = True) -> tuple[list[str], dict[str, str]]:
+        """Satu kali coba ulang jika JSON tidak valid (PRD). Timeout/jaringan tidak di-retry di sini: api yang retry job.
+        `with_meanings=False` (mode satu baris): hanya terjemahan, keluaran jauh lebih pendek."""
         last = ""
         for attempt in (1, 2):
-            raw = await self._chat(lines, words)
+            raw = await self._chat(lines, words, with_meanings)
             try:
                 return parse_output(raw, len(lines))
             except ValueError as e:

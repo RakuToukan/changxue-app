@@ -12,3 +12,5 @@ __pycache__
 .pytest_cache
 model/data/flores200
 model/results/*.json
+mlflow.db
+mlartifacts

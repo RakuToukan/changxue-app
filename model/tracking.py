@@ -6,6 +6,21 @@ import contextlib
 import os
 import sys
 
+
+
+def _load_dotenv() -> None:
+    """Baca model/.env (KEY=VALUE per baris) tanpa menimpa variabel yang sudah ada di lingkungan."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(path):
+        return
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
+
+
+_load_dotenv()
 EXPERIMENT = os.environ.get("MLFLOW_EXPERIMENT", "changxue-nlp")
 
 

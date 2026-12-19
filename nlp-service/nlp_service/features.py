@@ -10,6 +10,7 @@ from .resources import Resources
 
 POS_GROUPS = ["n", "v", "a", "d", "m", "q", "r", "p", "c", "u", "x", "other"]
 FEATURE_NAMES = [
+    "zipf_word", "zipf_char_min", "zipf_char_mean",
     "log_freq_word", "n_chars", "strokes_total",
     "char_freq_min", "char_freq_mean",
     "char_hsk_max", "char_hsk_mean",
@@ -32,7 +33,11 @@ def word_features(word: str, res: Resources, char_levels: dict[str, float] | Non
     cfreq = [res.char_log_freq(c) for c in chars]
     # char_levels: daftar karakter TERPISAH dari daftar kata (bila tidak ada → NaN, ditangani LightGBM).
     clev = [cl[c] for c in chars if c in cl]
+    zc = [res.word_zipf(c) for c in chars]
     return [
+        res.word_zipf(word),
+        min(zc) if zc else NAN,
+        sum(zc) / len(zc) if zc else NAN,
         res.word_log_freq(word),
         float(len(chars)),
         float(sum(strokes)) if len(strokes) == len(chars) else NAN,

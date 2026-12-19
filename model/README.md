@@ -32,7 +32,7 @@ Jalankan `python model/fetch_data.py` untuk mengunduh. URL belum diuji saat skri
 
 ## Fitur klasifikasi
 
-`log_freq_word`, `n_chars`, `strokes_total`, `char_freq_min`, `char_freq_mean`, `char_hsk_max`, `char_hsk_mean`, `pos` (jieba.posseg, kategorikal), `n_meanings` (CC-CEDICT). Frekuensi kata dan karakter berasal dari kamus frekuensi bawaan jieba. Definisi tunggal ada di `nlp-service/nlp_service/features.py` dan dipakai latih maupun inferensi.
+`zipf_word`, `zipf_char_min`, `zipf_char_mean` (korpus campuran, paket `wordfreq`), `log_freq_word`, `n_chars`, `strokes_total`, `char_freq_min`, `char_freq_mean`, `char_hsk_max`, `char_hsk_mean`, `pos` (jieba.posseg, kategorikal), `n_meanings` (CC-CEDICT). `log_freq_word` dan `char_freq_*` berasal dari kamus frekuensi bawaan jieba; fitur `zipf_*` dari `wordfreq` (data dikemas dalam paket, lisensi CC BY-SA 4.0 untuk datanya, Apache-2.0 untuk kodenya). Menambah `zipf_*` menaikkan akurasi dari 58,7% ke 60,4% pada split yang sama. Definisi tunggal ada di `nlp-service/nlp_service/features.py` dan dipakai latih maupun inferensi.
 
 Kata dalam daftar HSK mendapat label dari daftar itu sendiri (bukan prediksi). Kata di luar daftar diprediksi; bila peluang tertinggi < 0,4, hasilnya level 6 (Sulit). **Level lagu** = level HSK terkecil L yang mencakup ≥ 90% token (`song_level.py`), dipetakan ke Mudah (1-2), Sedang (3-4), Sulit (5-6).
 
@@ -63,11 +63,14 @@ Uji unit (tanpa Ollama dan tanpa data asli): `pytest nlp-service/tests model/tes
 | BLEU Qwen3-4B (FLORES-200, 200 kalimat) | ≥ 20 | belum diukur | |
 | BLEU Qwen2.5-1.5B | pembanding | belum diukur | |
 | p95 waktu per baris, 2 vCPU | ≤ 5 dtk | belum diukur | |
-| Akurasi level kata (6 kelas) | ≥ 60% | belum diukur | |
-| Akurasi ±1 level | ≥ 85% | belum diukur | |
-| Akurasi 3 kelas (Mudah/Sedang/Sulit) | pembanding | belum diukur | |
+| Akurasi level kata (6 kelas), LightGBM | ≥ 60% | 60,4% (n=999, seed 42) | [train_hsk](http://127.0.0.1:5001/#/experiments/1/runs/86d2789d463447bda34645f95fd8d6ae), [eval_hsk](http://127.0.0.1:5001/#/experiments/1/runs/dc82366e223544a08647ad06e375b083) |
+| Akurasi ±1 level | ≥ 85% | 86,0% | [train_hsk](http://127.0.0.1:5001/#/experiments/1/runs/86d2789d463447bda34645f95fd8d6ae) |
+| Akurasi 3 kelas (Mudah/Sedang/Sulit) | pembanding | 79,1% | [train_hsk](http://127.0.0.1:5001/#/experiments/1/runs/86d2789d463447bda34645f95fd8d6ae) |
+| Baseline Logistic Regression (6 kelas / ±1) | pembanding | 48,1% / 78,3% | [train_hsk](http://127.0.0.1:5001/#/experiments/1/runs/86d2789d463447bda34645f95fd8d6ae) |
 | Akurasi level lagu (30 lagu) | ≥ 70% | belum diukur | |
 | Keluaran LLM gagal di-parse saat load test | < 5% | belum diukur | |
+
+Catatan hasil latih: hiperparameter dipilih lewat CV 5-fold di data latih (`num_leaves=7`, `class_weight=None`; `balanced` lebih buruk di CV, 52% lawan 57%), jadi menyimpang dari PRD yang menyebut `balanced`. Model masih condong menebak level 5-6 (kata level 3-4 sering ditebak 5-6). Margin di atas target tipis (0,4 poin; 1 poin untuk ±1) dan dihitung pada satu split.
 
 Bila akurasi 6 level < 60%, laporkan ±1 dan versi 3 kelas (sudah dihitung oleh skrip). Target boleh dikalibrasi setelah baseline hari ke-4; catat perubahannya di laporan.
 
