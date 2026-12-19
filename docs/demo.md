@@ -41,3 +41,18 @@ Buka halaman package di GitHub, lalu tampilkan `docs/image-sizes.md`.
 kubectl exec -n changxue deploy/api -- sh -c 'cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max'
 kubectl get pod -n changxue -l app.kubernetes.io/name=api -o jsonpath='{.items[0].status.qosClass}'
 ```
+
+## Checklist sebelum latihan
+- [ ] `make cgroup-check` mencetak `cgroup2fs`
+- [ ] `make lint` lolos (semua overlay ter-build)
+- [ ] `docker/.env` ada; `kubectl get nodes` 3 node `Ready`
+- [ ] `make wait` selesai (semua workload Ready, termasuk `llm-service`)
+- [ ] `kubectl top pods -n changxue` menampilkan angka; `kubectl get hpa -n changxue` target bukan `<unknown>`
+- [ ] Mesin kedua untuk k6 sudah terpasang dan bisa menjangkau `http://<ip-laptop>/api`
+- [ ] Halaman paket GHCR dan `docs/image-sizes.md` sudah terbuka di tab browser
+
+## Log latihan (syarat selesai: dua kali berturut-turut lancar)
+| Latihan | Tanggal | Langkah 1-5 lancar? | Masalah / catatan | Durasi |
+| --- | --- | --- | --- | --- |
+| 1 | | | | |
+| 2 | | | | |

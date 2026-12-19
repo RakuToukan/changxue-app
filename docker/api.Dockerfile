@@ -9,11 +9,15 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:22-slim
 ARG VERSION=dev
+# YTDLP_VERSION=latest = rilis terbaru. Untuk build yang bisa diulang, pin: --build-arg YTDLP_VERSION=2025.xx.xx
+ARG YTDLP_VERSION=latest
 LABEL org.opencontainers.image.title="changxue-api" org.opencontainers.image.version="$VERSION"
 # tini = PID 1 yang meneruskan SIGTERM ke Node. python3 dibutuhkan skrip yt-dlp.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini python3 ca-certificates curl \
- && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+ && if [ "$YTDLP_VERSION" = "latest" ]; then YT_URL=https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp; \
+    else YT_URL=https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp; fi \
+ && curl -fsSL "$YT_URL" -o /usr/local/bin/yt-dlp \
  && chmod 755 /usr/local/bin/yt-dlp \
  && apt-get purge -y curl && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
