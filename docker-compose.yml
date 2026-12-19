@@ -1,0 +1,29 @@
+# Demo lokal: tempel tautan di app → label kesulitan + terjemahan tampil.
+# nlp-mock menggantikan nlp-service Fajar; ganti image-nya bila sudah ada.
+services:
+  mongo:
+    image: mongo:7
+    healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"], interval: 5s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+  nlp:
+    image: node:22-alpine
+    working_dir: /srv
+    volumes: ["./nlp-mock:/srv:ro"]
+    command: ["node", "server.js"]
+  api:
+    build: ./api
+    ports: ["5000:5000"]
+    environment:
+      MONGO_URI: mongodb://mongo:27017/changxue
+      REDIS_URL: redis://redis:6379
+      NLP_URL: http://nlp:8000
+      JWT_SECRET: dev-only-secret
+      WORKER_CONCURRENCY: "2"
+      OTP_DEV_ECHO: "true"
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      nlp: { condition: service_started }
+    stop_grace_period: 30s
