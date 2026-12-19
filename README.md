@@ -6,13 +6,12 @@ Implementasi PRD Rakha. Belajar Mandarin dari lagu YouTube: tempel tautan → li
 | --- | --- |
 | `api/` | Express 5 + TypeScript, MongoDB, antrean BullMQ (Redis), `/metrics`, probe, graceful shutdown |
 | `app/` | Expo (SDK 58) + Expo Router, TanStack Query, Axios. Android dan web |
-| `nlp-mock/` | Tiruan `nlp-service` (kontrak `/v1`) untuk pengembangan lokal. Diganti layanan Fajar |
 | `experiments/` | k6, `collect.sh`, `summarize_k6.py`, `plot.py`, `results/` |
 | `docs/analisis-os.md` | Kerangka bab Analisis Sistem Operasi (angka diisi dari `results/`) |
 
 ## Jalankan lokal
 
-Docker Compose (mongo, redis, nlp-mock, api):
+Docker Compose (mongo, redis, api; `nlp-service` dari Fajar ditambahkan sendiri):
 
 ```powershell
 docker compose up --build
@@ -28,8 +27,13 @@ npx expo start --web
 
 Build web statis (`EXPO_PUBLIC_API_URL` ditanam saat build): `npm run build:web` → `app/dist/`.
 
-Tanpa Docker: jalankan Mongo dan Redis sendiri, lalu `cd api; npm run dev` dan `node nlp-mock/server.js` (port 8000).
-Dengan `OTP_DEV_ECHO=true`, OTP ikut di respons register dan aplikasi mengisinya otomatis. Tanpanya OTP hanya muncul di log JSON (belum ada pengirim email).
+Tanpa Docker: jalankan Mongo dan Redis sendiri, lalu `cd api; npm run dev` dan arahkan `NLP_URL` ke `nlp-service` Fajar (default `http://127.0.0.1:8000`).
+Sebelum `nlp-service` ada, impor lagu gagal di tahap `analyzing` dengan `NLP_UNREACHABLE`; daftar lagu, deck, dan `/docs` tetap bisa dicoba.
+App tidak memakai login: `GUEST_MODE` (default true) memetakan request tanpa token ke satu pengguna bersama `guest`. Endpoint `/auth/*` tetap ada untuk k6 dan klien lain. Set `GUEST_MODE=false` untuk mewajibkan token.
+
+## Dokumentasi API (Swagger UI)
+
+`http://localhost:5000/docs` menampilkan semua endpoint dan bisa dicoba langsung. Sumbernya satu berkas ditulis tangan, [api/openapi.yaml](api/openapi.yaml); **perbarui bersamaan dengan perubahan endpoint**. Aset Swagger UI ikut paket npm, jadi jalan tanpa internet.
 
 ## Kontrak `nlp-service` (versi di path)
 
@@ -63,7 +67,7 @@ Job aktif yang terputus SIGKILL tidak hilang: lock BullMQ kedaluwarsa dan pod la
 
 ## Status verifikasi
 
-Sudah jalan: typecheck `api` dan `app`, 4 unit test (`npm test` di `api/`), `expo export --platform web` sukses, `nlp-mock` menjawab kontrak.
+Sudah jalan: typecheck `api` dan `app`, 4 unit test (`npm test` di `api/`), `expo export --platform web` sukses.
 
 **Belum pernah dijalankan** (tidak ada Docker, Mongo, Redis, k6, yt-dlp, atau kubectl di mesin ini): alur impor end-to-end, `/readyz`, uji SIGTERM, `docker compose`, skrip k6, dan `collect.sh`. Jalankan checklist di bawah sebelum mengandalkannya.
 

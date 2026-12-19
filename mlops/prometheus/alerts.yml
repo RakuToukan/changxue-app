@@ -1,0 +1,12 @@
+groups:
+  - name: api
+    rules:
+      - alert: ApiHighErrorRate
+        expr: sum(rate(http_request_errors_total[2m])) / sum(rate(http_requests_total[2m])) > 0.05
+        for: 2m
+      - alert: ApiTranslateP95Slow
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route="/translate/line"}[2m]))) > 5
+        for: 2m
+      - alert: ImportQueueBacklog
+        expr: import_queue_length{state="waiting"} > 20
+        for: 5m

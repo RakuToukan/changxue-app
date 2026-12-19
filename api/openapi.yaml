@@ -1,0 +1,454 @@
+openapi: 3.0.3
+info:
+  title: ChàngXué API
+  version: 1.0.0
+  description: |
+    Backend aplikasi belajar Mandarin dari lagu YouTube.
+
+    **Alur utama:** `POST /songs/import` membalas `202` + `job_id` → klien polling `GET /jobs/{id}` →
+    saat `done`, ambil `GET /songs/{id}` (lirik, pinyin, level HSK, terjemahan).
+
+    **Autentikasi:** dengan `GUEST_MODE=true` (default) semua endpoint bisa dipanggil tanpa token;
+    request dipetakan ke satu pengguna bersama `guest`. Dengan `GUEST_MODE=false` token Bearer wajib
+    (didapat dari `/auth/login`). Klik **Authorize** untuk mengisi token.
+
+    **Format respons:** `{ status, message, data }`. Galat memakai `status: "fail"` dan `message`.
+servers:
+  - url: /
+tags:
+  - name: Lagu
+    description: Impor dan baca lagu
+  - name: Job
+    description: Status pemrosesan di latar
+  - name: Deck
+  - name: Belajar
+    description: Sesi belajar SM-2
+  - name: Terjemahan
+  - name: Auth
+  - name: Operasional
+    description: Probe Kubernetes dan metrik Prometheus
+security:
+  - bearer: []
+  - {}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Fail:
+      type: object
+      properties:
+        status: { type: string, example: fail }
+        message: { type: string, example: Lagu tidak ditemukan }
+    Category: { type: string, enum: [mudah, sedang, sulit] }
+    Token:
+      type: object
+      properties:
+        hanzi: { type: string, example: 思念 }
+        pinyin: { type: string, example: sī niàn }
+        hsk_level: { type: integer, nullable: true, minimum: 1, maximum: 6, example: 4 }
+        meaning_id: { type: string, nullable: true, example: merindukan }
+    Line:
+      type: object
+      properties:
+        index: { type: integer }
+        time: { type: number, description: Detik dari awal lagu, example: 12.5 }
+        text: { type: string, example: 月亮代表我的心 }
+        translation_id: { type: string, nullable: true, description: Terjemahan Indonesia; null bila gagal }
+        translation_failed: { type: boolean }
+        tokens: { type: array, items: { $ref: '#/components/schemas/Token' } }
+    SongSummary:
+      type: object
+      properties:
+        id: { type: string }
+        youtube_id: { type: string }
+        title: { type: string }
+        artist: { type: string }
+        thumbnail_url: { type: string, nullable: true }
+        status: { type: string, enum: [processing, ready, failed] }
+        song_level: { type: integer, nullable: true, minimum: 1, maximum: 6 }
+        category: { allOf: [{ $ref: '#/components/schemas/Category' }], nullable: true }
+        level_distribution:
+          type: object
+          nullable: true
+          description: Jumlah kata per level HSK
+          additionalProperties: { type: integer }
+          example: { '1': 12, '2': 8, '3': 5, '4': 3, '5': 0, '6': 0 }
+        created_at: { type: string, format: date-time }
+    SongDetail:
+      allOf:
+        - $ref: '#/components/schemas/SongSummary'
+        - type: object
+          properties:
+            translation_failed_lines: { type: integer }
+            lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
+    JobAccepted:
+      type: object
+      properties:
+        job_id: { type: string }
+        song_id: { type: string }
+    Job:
+      type: object
+      properties:
+        id: { type: string }
+        song_id: { type: string }
+        kind: { type: string, enum: [import, retranslate] }
+        status: { type: string, enum: [queued, fetching, analyzing, translating, done, failed] }
+        error_code:
+          type: string
+          nullable: true
+          description: 'Mis. LYRICS_NOT_FOUND, NLP_TIMEOUT, NLP_UNREACHABLE, NLP_5XX'
+        error_message: { type: string, nullable: true }
+        attempts: { type: integer, description: 'Maksimal 3; kegagalan sementara di-retry dengan backoff eksponensial' }
+        stage_timings:
+          type: object
+          description: Milidetik per tahap
+          additionalProperties: { type: integer }
+          example: { fetching: 1850, analyzing: 120, translating: 4300 }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, nullable: true }
+    Deck:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        total_songs: { type: integer }
+        thumbnails: { type: array, items: { type: string } }
+        songs:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              title: { type: string }
+              artist: { type: string }
+              thumbnail_url: { type: string, nullable: true }
+              category: { type: string, nullable: true }
+              song_level: { type: integer, nullable: true }
+              status: { type: string }
+        created_at: { type: string, format: date-time }
+    StudyCard:
+      type: object
+      properties:
+        card_id: { type: string }
+        hanzi: { type: string }
+        pinyin: { type: string }
+        meaning_id: { type: string, nullable: true }
+        hsk_level: { type: integer, nullable: true }
+        line_text: { type: string }
+        line_translation: { type: string, nullable: true }
+        song_id: { type: string }
+        song_title: { type: string }
+        repetitions: { type: integer }
+        next_review_at: { type: string, format: date-time }
+  responses:
+    NotFound:
+      description: Tidak ditemukan
+      content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+    BadRequest:
+      description: Input tidak valid
+      content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+    Unauthorized:
+      description: Token tidak ada atau tidak valid (hanya bila GUEST_MODE=false)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+paths:
+  /songs/import:
+    post:
+      tags: [Lagu]
+      summary: Impor lagu dari tautan YouTube (asinkron)
+      description: Membalas `202` dalam kurang dari 1 detik. Metadata, lirik, analisis, dan terjemahan diproses worker; pantau lewat `GET /jobs/{id}`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, example: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }
+                force: { type: boolean, description: 'Impor ulang walau lagu sudah ada (dipakai load test k6)' }
+      responses:
+        '202':
+          description: Diterima
+          content: { application/json: { schema: { type: object, properties: { status: { type: string }, message: { type: string }, data: { $ref: '#/components/schemas/JobAccepted' } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Lagu sudah ada di perpustakaan
+          content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+  /songs:
+    get:
+      tags: [Lagu]
+      summary: Daftar lagu
+      parameters:
+        - { name: level, in: query, schema: { type: integer, minimum: 1, maximum: 6 }, description: Level HSK lagu }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/Category' } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/SongSummary' } }
+                      total: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /songs/{id}:
+    get:
+      tags: [Lagu]
+      summary: Detail lagu (lirik, pinyin, terjemahan, level per kata)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { status: { type: string }, data: { $ref: '#/components/schemas/SongDetail' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /songs/{id}/retranslate:
+    post:
+      tags: [Lagu]
+      summary: Ulangi terjemahan satu lagu (job baru)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '202':
+          description: Diterima
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/JobAccepted' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Lagu belum selesai diimpor
+          content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+  /jobs/{id}:
+    get:
+      tags: [Job]
+      summary: Status job impor
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { status: { type: string }, data: { $ref: '#/components/schemas/Job' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /decks:
+    get:
+      tags: [Deck]
+      summary: Daftar deck
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Deck' } } } } } }
+    post:
+      tags: [Deck]
+      summary: Buat deck
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 80 }, description: { type: string } } } } }
+      responses:
+        '201':
+          description: Dibuat
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Deck' } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /decks/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [Deck]
+      summary: Detail deck
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Deck' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Deck]
+      summary: Ubah nama atau deskripsi deck
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { name: { type: string }, description: { type: string, nullable: true } } } } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Deck' } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Deck]
+      summary: Hapus deck (lagunya tetap ada)
+      responses:
+        '200': { description: Dihapus }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /decks/{id}/songs:
+    post:
+      tags: [Deck]
+      summary: Tambah lagu ke deck
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [song_id], properties: { song_id: { type: string } } } } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Deck' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /decks/{id}/songs/{songId}:
+    delete:
+      tags: [Deck]
+      summary: Keluarkan lagu dari deck
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: songId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /study/session:
+    post:
+      tags: [Belajar]
+      summary: Mulai atau lanjutkan sesi belajar SM-2
+      description: Isi salah satu `song_id`, `deck_id`, atau kosongkan untuk semua lagu. Lanjutan sesi cukup mengirim `session_id`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                song_id: { type: string }
+                deck_id: { type: string }
+                session_id: { type: string }
+                limit: { type: integer, default: 20, maximum: 50 }
+      responses:
+        '200':
+          description: Kartu jatuh tempo (kosong bila tidak ada)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      session_id: { type: string }
+                      cards: { type: array, items: { $ref: '#/components/schemas/StudyCard' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /study/review:
+    post:
+      tags: [Belajar]
+      summary: Nilai satu kartu (SM-2)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id, card_id, rating]
+              properties:
+                session_id: { type: string }
+                card_id: { type: string }
+                rating: { type: string, enum: [again, hard, good, easy] }
+      responses:
+        '200':
+          description: Jadwal berikutnya
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      interval_days: { type: integer }
+                      ease: { type: number }
+                      repetitions: { type: integer }
+                      next_review_at: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Kartu sudah dinilai di sesi ini
+          content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+  /translate/line:
+    post:
+      tags: [Terjemahan]
+      summary: Terjemahkan satu baris (sinkron)
+      description: Memanggil `nlp-service /v1/translate`. Timeout 60 detik. Dipakai load test dan fitur terjemah ulang satu baris.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [line], properties: { line: { type: string, maxLength: 300, example: 我爱你 } } } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      translation: { type: string, nullable: true, example: aku cinta kamu }
+                      meanings: { type: object, additionalProperties: { type: string } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502': { description: nlp-service menolak request }
+        '503': { description: nlp-service timeout atau tidak terjangkau }
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Daftar dan kirim OTP
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name, email, password], properties: { name: { type: string }, email: { type: string }, password: { type: string, minLength: 6 } } } } }
+      responses:
+        '201': { description: 'Terdaftar. `data.otp` hanya ada bila OTP_DEV_ECHO=true' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: Nama atau email sudah dipakai }
+  /auth/verify-otp:
+    post:
+      tags: [Auth]
+      summary: Verifikasi email dengan OTP 6 digit
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email, otp], properties: { email: { type: string }, otp: { type: string } } } } }
+      responses:
+        '200': { description: Terverifikasi }
+        '400': { description: OTP salah atau kedaluwarsa }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Masuk dan dapatkan token JWT
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [identifier, password], properties: { identifier: { type: string, description: Nama atau email }, password: { type: string } } } } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { token: { type: string } } } } }
+        '400': { description: Kredensial salah }
+        '403': { description: Email belum diverifikasi }
+  /healthz:
+    get:
+      tags: [Operasional]
+      summary: Liveness probe
+      description: 200 selama event loop hidup. Tidak mengecek dependensi.
+      security: []
+      responses: { '200': { description: OK } }
+  /readyz:
+    get:
+      tags: [Operasional]
+      summary: Readiness probe
+      description: 200 hanya bila MongoDB dan Redis terjangkau. 503 saat shutdown dimulai.
+      security: []
+      responses:
+        '200': { description: Siap }
+        '503': { description: Belum siap atau sedang shutdown }
+  /metrics:
+    get:
+      tags: [Operasional]
+      summary: Metrik Prometheus
+      security: []
+      responses:
+        '200': { description: Format teks Prometheus, content: { text/plain: { schema: { type: string } } } }

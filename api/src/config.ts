@@ -21,6 +21,8 @@ export const config = {
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS ?? 10),
   /** true = OTP ikut dikirim di respons register (dev dan k6); produksi tanpa pengirim email: biarkan false dan baca dari log. */
   otpDevEcho: process.env.OTP_DEV_ECHO === 'true',
+  /** true = request tanpa token dipetakan ke satu pengguna bersama "guest" (app tanpa login). */
+  guestMode: process.env.GUEST_MODE !== 'false',
   ytDlpBin: process.env.YTDLP_BIN ?? 'yt-dlp',
   lrclibUrl: (process.env.LRCLIB_URL ?? 'https://lrclib.net').replace(/\/$/, ''),
 };

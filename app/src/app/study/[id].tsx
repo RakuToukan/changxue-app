@@ -1,18 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/api/client';
 import { studyApi, type Rating, type StudyCard } from '@/api/study';
-import { Button, ErrorBox } from '@/components/ui';
-import { colors, hskColor } from '@/theme/colors';
+import { Button, ErrorBox, Loading, ScreenHeader } from '@/components/ui';
+import { colors, fonts, hskColor } from '@/theme/colors';
 
-const RATINGS: { r: Rating; label: string }[] = [
-  { r: 'again', label: 'Lagi' },
-  { r: 'hard', label: 'Sulit' },
-  { r: 'good', label: 'Baik' },
-  { r: 'easy', label: 'Mudah' },
+const RATINGS: { r: Rating; label: string; variant: 'danger' | 'ghost' | 'primary' }[] = [
+  { r: 'again', label: 'Lagi', variant: 'danger' },
+  { r: 'hard', label: 'Sulit', variant: 'ghost' },
+  { r: 'good', label: 'Baik', variant: 'ghost' },
+  { r: 'easy', label: 'Mudah', variant: 'primary' },
 ];
 
 /** Sesi SM-2 untuk satu lagu (`/study/<songId>`) atau satu deck (`/study/<deckId>?kind=deck`). */
@@ -36,6 +36,7 @@ export default function Study() {
   }, [start.data]);
 
   const card = queue[0];
+  const total = done + queue.length;
 
   async function rate(rating: Rating) {
     if (!card || !session.current) return;
@@ -51,43 +52,59 @@ export default function Study() {
     try { setQueue((await studyApi.start({ session_id: session.current })).cards); } catch (e) { setError(errorMessage(e)); }
   }
 
-  if (start.isLoading) return <SafeAreaView style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={colors.primary} /></SafeAreaView>;
-
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flex: 1, padding: 20, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={{ color: colors.primary, fontWeight: '700' }}>✕ Tutup</Text></Pressable>
-          <Text style={{ color: colors.textMuted }}>{done} dinilai · {queue.length} tersisa</Text>
-        </View>
+      <View style={{ flex: 1, padding: 16, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+        <ScreenHeader closeIcon="close" />
+        {start.isLoading ? <Loading label="Menyiapkan kartu" /> : null}
         {start.isError ? <ErrorBox message={errorMessage(start.error)} /> : null}
         {error ? <ErrorBox message={error} /> : null}
 
         {card ? (
-          <Pressable accessibilityRole="button" onPress={() => setRevealed(true)} style={{ flex: 1, backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.border, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-            {card.hsk_level ? <View style={{ backgroundColor: hskColor[card.hsk_level - 1], borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ fontWeight: '700', color: '#222' }}>HSK {card.hsk_level}</Text></View> : null}
-            <Text style={{ fontSize: 72, color: colors.text }}>{card.hanzi}</Text>
+          <>
+            <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: done }} style={{ height: 6, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden' }}>
+              <View style={{ width: `${total ? (done / total) * 100 : 0}%`, height: '100%', backgroundColor: colors.primary }} />
+            </View>
+            <Text style={{ color: colors.textMuted, fontVariant: ['tabular-nums'] }}>Kartu {done + 1} dari {total}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={revealed ? `${card.hanzi}, ${card.pinyin}, ${card.meaning_id ?? ''}` : `${card.hanzi}. Ketuk untuk melihat jawaban`}
+              onPress={() => setRevealed(true)}
+              disabled={revealed}
+              style={{ flex: 1, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 14 }}
+            >
+              {card.hsk_level ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: hskColor[card.hsk_level - 1] }} />
+                  <Text style={{ color: colors.textMuted, fontWeight: '600' }}>HSK {card.hsk_level}</Text>
+                </View>
+              ) : null}
+              <Text style={{ fontSize: 80, color: colors.text, fontFamily: fonts.hanzi }}>{card.hanzi}</Text>
+              {revealed ? (
+                <View style={{ alignItems: 'center', gap: 10, alignSelf: 'stretch' }}>
+                  <Text style={{ fontSize: 26, color: colors.primary }}>{card.pinyin}</Text>
+                  <Text style={{ fontSize: 22, fontWeight: '600', color: colors.text, textAlign: 'center' }}>{card.meaning_id ?? 'Arti belum tersedia'}</Text>
+                  <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: colors.border, marginVertical: 4 }} />
+                  <Text style={{ fontSize: 18, color: colors.text, textAlign: 'center', fontFamily: fonts.hanzi }}>{card.line_text}</Text>
+                  {card.line_translation ? <Text style={{ color: colors.textMuted, textAlign: 'center' }}>{card.line_translation}</Text> : null}
+                </View>
+              ) : <Text style={{ color: colors.textMuted }}>Ketuk untuk melihat jawaban</Text>}
+            </Pressable>
             {revealed ? (
-              <>
-                <Text style={{ fontSize: 28, color: colors.primary }}>{card.pinyin}</Text>
-                <Text style={{ fontSize: 22, color: colors.text, textAlign: 'center' }}>{card.meaning_id ?? '—'}</Text>
-                <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: colors.border }} />
-                <Text style={{ fontSize: 16, color: colors.textMuted, textAlign: 'center' }}>{card.line_text}</Text>
-                {card.line_translation ? <Text style={{ color: colors.textMuted, textAlign: 'center' }}>{card.line_translation}</Text> : null}
-              </>
-            ) : <Text style={{ color: colors.textMuted }}>Ketuk untuk melihat jawaban</Text>}
-          </Pressable>
-        ) : !start.isError ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {RATINGS.map(({ r, label, variant }) => <Button key={r} title={label} variant={variant} disabled={busy} onPress={() => void rate(r)} style={{ flex: 1, paddingHorizontal: 4 }} />)}
+              </View>
+            ) : <View style={{ minHeight: 48 }} />}
+          </>
+        ) : !start.isLoading && !start.isError ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{done ? 'Sesi selesai 🎉' : 'Tidak ada kartu jatuh tempo'}</Text>
-            {done ? <Button title="Lanjut kartu berikutnya" variant="ghost" onPress={() => void more()} /> : null}
-            <Button title="Kembali" onPress={() => router.back()} />
-          </View>
-        ) : <View style={{ flex: 1 }} />}
-
-        {card && revealed ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {RATINGS.map(({ r, label }) => <Button key={r} title={label} onPress={() => void rate(r)} disabled={busy} variant={r === 'again' ? 'danger' : 'primary'} style={{ flex: 1 }} />)}
+            <Text style={{ fontSize: 64, color: colors.primary, fontFamily: fonts.hanzi }}>{done ? '完' : '空'}</Text>
+            <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '700', color: colors.text }}>{done ? `${done} kartu dinilai` : 'Tidak ada kartu jatuh tempo'}</Text>
+            <Text style={{ color: colors.textMuted, textAlign: 'center' }}>{done ? 'Kartu yang kamu nilai akan muncul lagi sesuai jadwal SM-2.' : 'Semua kartu lagu ini sudah dijadwalkan. Kembali lagi nanti.'}</Text>
+            <View style={{ alignSelf: 'stretch', gap: 8 }}>
+              {done ? <Button title="Lanjut kartu berikutnya" variant="ghost" onPress={() => void more()} /> : null}
+              <Button title="Selesai" onPress={() => router.back()} />
+            </View>
           </View>
         ) : null}
       </View>

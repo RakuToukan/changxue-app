@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 5s      # sama dengan interval collect.sh agar bisa disilang-cek
+rule_files: [/etc/prometheus/alerts.yml]
+scrape_configs:
+  - job_name: api
+    metrics_path: /metrics
+    static_configs: [{ targets: ["api:5000"] }]
+  # TODO: nlp-service dan llm-service (menunggu endpoint metrik dari Fajar)
+  # Di Kubernetes ganti static_configs dengan kubernetes_sd_configs (pod label app=api), dikoordinasikan dengan Aldi.

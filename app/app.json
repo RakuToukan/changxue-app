@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "android": { "package": "com.changxue.app", "predictiveBackGestureEnabled": false },
     "web": { "output": "single", "bundler": "metro" },
-    "plugins": ["expo-router", "expo-secure-store", "expo-splash-screen"],
+    "plugins": ["expo-router", "expo-splash-screen"],
     "experiments": { "typedRoutes": true },
     "platforms": ["android", "web"]
   }
