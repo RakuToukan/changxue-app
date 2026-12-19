@@ -1,0 +1,43 @@
+# Demo uji langsung (urutan dosen)
+
+Latih dua kali berturut-turut sebelum presentasi. Prasyarat: `make cluster build load deploy OVERLAY=demo` sudah selesai dan semua pod `Ready`.
+
+## 1. Status cluster
+```bash
+kubectl get pods,svc,deploy,hpa -n changxue
+```
+Semua `Running` dan `Ready`. HPA menampilkan target CPU (bukan `<unknown>`; bila `<unknown>`, metrics-server belum siap atau `requests.cpu` kosong).
+
+## 2. Self-healing
+```bash
+kubectl get pods -n changxue -w            # terminal A
+kubectl delete pod -n changxue -l app.kubernetes.io/name=api   # terminal B
+```
+Pod baru muncul otomatis dan kembali `Ready`. Lanjut: mulai impor lagu, hapus pod `api` di tengah job, lalu tunjukkan job selesai oleh pod baru (lock BullMQ kedaluwarsa dan job diambil ulang). Log shutdown:
+```bash
+kubectl logs -n changxue deploy/api | grep -E "shutdown|worker"
+```
+
+## 3. HPA bereaksi
+```bash
+kubectl get hpa -n changxue -w                # terminal A
+# terminal B, dari mesin LAIN (bukan laptop cluster):
+k6 run -e API_URL=http://<ip-laptop>/api experiments/k6/translate.js
+```
+Replika `nlp-service` naik saat CPU > 70%. Siapkan versi singkat (`-e DURATION=2m -e VUS=20`).
+
+## 4. Dockerfile
+Tunjukkan `docker/api.Dockerfile`: multi-stage, `USER node`, `tini`, tanpa `.env`/secret. Bukti non-root:
+```bash
+kubectl exec -n changxue deploy/api -- id
+kubectl exec -n changxue deploy/api -- cat /proc/1/comm      # tini
+```
+
+## 5. Image di GHCR dan ukurannya
+Buka halaman package di GitHub, lalu tampilkan `docs/image-sizes.md`.
+
+## Bukti cgroup untuk bab OS (Rakha)
+```bash
+kubectl exec -n changxue deploy/api -- sh -c 'cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max'
+kubectl get pod -n changxue -l app.kubernetes.io/name=api -o jsonpath='{.items[0].status.qosClass}'
+```

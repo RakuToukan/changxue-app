@@ -6,6 +6,9 @@ Implementasi PRD Rakha. Belajar Mandarin dari lagu YouTube: tempel tautan → li
 | --- | --- |
 | `api/` | Express 5 + TypeScript, MongoDB, antrean BullMQ (Redis), `/metrics`, probe, graceful shutdown |
 | `app/` | Expo (SDK 58) + Expo Router, TanStack Query, Axios. Android dan web |
+| `docker/` | Dockerfile `api`, `web`, `nlp-service`, `llm-service`; `docker-compose.yml`; `.env.example` |
+| `k8s/` | Kustomize: `base/` per service, `overlays/` (`demo`, `s1`, `s2`, `s2-nt2`, `s3-1x4`, `s3-2x2`), config kind, skrip Secret |
+| `Makefile` | `make cluster build load deploy OVERLAY=...` |
 | `experiments/` | k6, `collect.sh`, `summarize_k6.py`, `plot.py`, `results/` |
 | `docs/analisis-os.md` | Kerangka bab Analisis Sistem Operasi (angka diisi dari `results/`) |
 
@@ -14,6 +17,8 @@ Implementasi PRD Rakha. Belajar Mandarin dari lagu YouTube: tempel tautan → li
 Docker Compose (mongo, redis, api; `nlp-service` dari Fajar ditambahkan sendiri):
 
 ```powershell
+cd docker
+copy .env.example .env   # isi nilainya
 docker compose up --build
 ```
 
@@ -30,6 +35,19 @@ Build web statis (`EXPO_PUBLIC_API_URL` ditanam saat build): `npm run build:web`
 Tanpa Docker: jalankan Mongo dan Redis sendiri, lalu `cd api; npm run dev` dan arahkan `NLP_URL` ke `nlp-service` Fajar (default `http://127.0.0.1:8000`).
 Sebelum `nlp-service` ada, impor lagu gagal di tahap `analyzing` dengan `NLP_UNREACHABLE`; daftar lagu, deck, dan `/docs` tetap bisa dicoba.
 App tidak memakai login: `GUEST_MODE` (default true) memetakan request tanpa token ke satu pengguna bersama `guest`. Endpoint `/auth/*` tetap ada untuk k6 dan klien lain. Set `GUEST_MODE=false` untuk mewajibkan token.
+
+## Kubernetes (kind)
+
+```bash
+make cluster                       # kind 3 node + ingress-nginx + metrics-server
+make build WEB_API_URL=http://<ip-laptop>/api
+make load
+make deploy OVERLAY=demo           # atau s1 | s2 | s2-nt2 | s3-1x4 | s3-2x2
+```
+
+Secret dibuat dari `docker/.env` oleh `make secrets` (tidak ada nilai rahasia di manifest). Web di `http://<ip>/`, API di `http://<ip>/api`, dokumentasi di `http://<ip>/api/docs`. Urutan demo dosen: [docs/demo.md](docs/demo.md). Ukuran image: [docs/image-sizes.md](docs/image-sizes.md).
+
+**Asumsi yang harus dikonfirmasi dengan Fajar:** port `nlp-service` 8000 dan probe `/healthz`, `/readyz`; direktori `nlp-service/` dengan `pyproject.toml` dan modul `nlp_service.main:app`; variabel `LLM_MODEL` di ConfigMap `llm-service-config` masih berisi placeholder dan harus diisi nama model Ollama sungguhan. Selama itu belum ada, `llm-service` dan `nlp-service` tidak bisa siap.
 
 ## Dokumentasi API (Swagger UI)
 
@@ -71,7 +89,7 @@ Sudah jalan: typecheck `api` dan `app`, 4 unit test (`npm test` di `api/`), `exp
 
 **Belum pernah dijalankan** (tidak ada Docker, Mongo, Redis, k6, yt-dlp, atau kubectl di mesin ini): alur impor end-to-end, `/readyz`, uji SIGTERM, `docker compose`, skrip k6, dan `collect.sh`. Jalankan checklist di bawah sebelum mengandalkannya.
 
-- [ ] `docker compose up`, daftar → login → impor tautan → job `done`, label + terjemahan tampil di web
+- [ ] `docker compose up` (di `docker/`), daftar → login → impor tautan → job `done`, label + terjemahan tampil di web
 - [ ] `docker compose kill -s SIGTERM api` saat impor berjalan: log `shutdown start` → `worker drained` → `shutdown done`, exit 0
 - [ ] `curl localhost:5000/readyz` 200; matikan redis → 503
 - [ ] `experiments/k6/songs.json` berisi 30 tautan sungguhan yang liriknya ada di LRCLIB (sekarang 3 placeholder `REPLACE_*`)
@@ -87,3 +105,7 @@ python experiments/plot.py
 ```
 
 Beri nama skenario konsisten (`S1`, `S2-default`, `S2-nt2`, `S3-1x4`, `S3-2x2`), 3 run tiap skenario. Catat spesifikasi host di laporan; jangan pakai VM seri B.
+
+## Belum pernah dijalankan (bagian Docker dan Kubernetes)
+
+Semua berkas di `docker/`, `k8s/`, `Makefile`, dan `.github/workflows/images.yml` hanya divalidasi sebagai YAML/shell yang sah. Tidak ada Docker, kind, kubectl, atau kustomize di mesin tempat berkas ini ditulis, jadi tidak satu pun image pernah dibangun dan tidak ada manifest yang pernah di-apply. Perkirakan perbaikan kecil pada percobaan pertama (jalur patch kustomize, izin volume Mongo/Redis non-root, `pull-model.sh` pada image Ollama).

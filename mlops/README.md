@@ -23,4 +23,4 @@ Kerangka awal, ditulis dari PRD Rakha (bagian "Kontrak dengan anggota lain"). Is
 make up          # mlflow :5001, prometheus :9090, grafana :3000 (admin/admin)
 make repro       # dvc repro
 ```
-`docker-compose.yml` ini bergabung ke jaringan compose root (`changxue-app_default`), jadi Prometheus melihat service `api`. Jalankan `docker compose up` di root dulu.
+`docker-compose.yml` ini bergabung ke jaringan compose root (`changxue_default`), jadi Prometheus melihat service `api`. Jalankan `docker compose up` di `docker/` dulu.

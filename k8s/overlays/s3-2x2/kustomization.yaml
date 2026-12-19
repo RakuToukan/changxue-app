@@ -1,0 +1,45 @@
+# S3 skala: 2 replika x 2 CPU, nlp HPA 1-4 (H4). Model di emptyDir per pod karena PVC RWO tidak bisa dibagi antar node
+# requests/limits = nilai awal; ganti dengan hasil profiling Rakha (lihat docs/analisis-os.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target: { kind: Deployment, name: llm-service }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: "1", memory: 3Gi }
+          limits: { cpu: "2", memory: 4Gi }
+  - target: { kind: Deployment, name: nlp-service }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: "250m", memory: 256Mi }
+          limits: { cpu: "500m", memory: 512Mi }
+  - target: { kind: HorizontalPodAutoscaler, name: llm-service }
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata: { name: llm-service }
+  - target: { kind: HorizontalPodAutoscaler, name: nlp-service }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4
+  - target: { kind: Deployment, name: llm-service }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: { kind: Deployment, name: llm-service }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0
+        value: { name: models, emptyDir: {} }

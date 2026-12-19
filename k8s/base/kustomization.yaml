@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: changxue
+resources:
+  - namespace.yaml
+  - mongodb/mongodb.yaml
+  - redis/redis.yaml
+  - llm-service/llm-service.yaml
+  - nlp-service/nlp-service.yaml
+  - api/api.yaml
+  - web/web.yaml
+  - ingress.yaml
+labels:
+  - pairs: { app.kubernetes.io/part-of: changxue }
+    includeSelectors: false

@@ -1,7 +1,7 @@
 # Bergabung ke jaringan compose root agar `api` dan `nlp` terjangkau. Jalankan `docker compose up` di root dulu.
 networks:
   default:
-    name: changxue-app_default
+    name: changxue_default
     external: true
 
 volumes:

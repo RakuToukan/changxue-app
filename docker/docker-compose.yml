@@ -1,0 +1,58 @@
+# Seluruh sistem lokal: cd docker; cp .env.example .env; docker compose up --build
+name: changxue
+services:
+  mongodb:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?isi di docker/.env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?isi di docker/.env}
+    volumes: ["mongo-data:/data/db"]
+    healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"], interval: 5s, retries: 12 }
+  redis:
+    image: redis:7-alpine
+    volumes: ["redis-data:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 12 }
+  llm-service:
+    build: { context: .., dockerfile: docker/llm-service.Dockerfile, args: { VERSION: dev } }
+    image: changxue/llm-service:dev
+    environment:
+      LLM_MODEL: ${LLM_MODEL:?isi di docker/.env}
+      NUM_THREAD: ${NUM_THREAD:-}
+    command: ["sh", "-c", "pull-model.sh && exec ollama serve"]
+    volumes: ["llm-models:/models"]
+    healthcheck: { test: ["CMD-SHELL", "ollama list | grep -q changxue"], interval: 10s, retries: 60, start_period: 60s }
+  nlp-service:
+    build: { context: .., dockerfile: docker/nlp-service.Dockerfile }
+    image: changxue/nlp-service:dev
+    environment:
+      LLM_URL: http://llm-service:11434
+      LLM_MODEL: changxue
+    depends_on: { llm-service: { condition: service_healthy } }
+  api:
+    build: { context: .., dockerfile: docker/api.Dockerfile }
+    image: changxue/api:dev
+    ports: ["5000:5000"]
+    environment:
+      MONGO_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/changxue?authSource=admin
+      REDIS_URL: redis://redis:6379
+      NLP_URL: http://nlp-service:8000
+      JWT_SECRET: ${JWT_SECRET:?isi di docker/.env}
+      WORKER_CONCURRENCY: "2"
+      GUEST_MODE: "true"
+    depends_on:
+      mongodb: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    stop_grace_period: 30s
+  web:
+    build:
+      context: ..
+      dockerfile: docker/web.Dockerfile
+      args: { API_URL: "${WEB_API_URL:-http://localhost:5000}" }
+    image: changxue/web:dev
+    ports: ["8080:8080"]
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:latest   # milik Rafif; pin versi bersama mlops/
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
+    ports: ["5001:5000"]
+    volumes: ["mlflow-data:/mlflow"]
+volumes: { mongo-data: {}, redis-data: {}, llm-models: {}, mlflow-data: {} }

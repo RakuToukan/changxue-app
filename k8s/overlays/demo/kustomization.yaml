@@ -1,0 +1,20 @@
+# Demo uji langsung: resource S2 dengan KEDUA HPA aktif (nlp 1-4 pada CPU 70%, llm 1-2 pada CPU 75%).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target: { kind: Deployment, name: llm-service }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: "1", memory: 3Gi }
+          limits: { cpu: "2", memory: 4Gi }
+  - target: { kind: Deployment, name: nlp-service }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: "250m", memory: 256Mi }
+          limits: { cpu: "500m", memory: 512Mi }

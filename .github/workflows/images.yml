@@ -13,8 +13,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: api, context: api }
-          - { name: web, context: app }
+          # nlp-service dan llm-service menyusul setelah kode Fajar masuk repo
+          - { name: api, file: docker/api.Dockerfile }
+          - { name: web, file: docker/web.Dockerfile }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -30,7 +31,8 @@ jobs:
             type=sha
       - uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
+          context: .
+          file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

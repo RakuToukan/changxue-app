@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Service
+metadata: { name: mongodb, labels: { app.kubernetes.io/name: mongodb, app.kubernetes.io/component: database } }
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: mongodb }
+  ports: [{ name: mongo, port: 27017 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: mongodb, labels: { app.kubernetes.io/name: mongodb, app.kubernetes.io/component: database } }
+spec:
+  serviceName: mongodb
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: mongodb } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: mongodb, app.kubernetes.io/component: database } }
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: mongodb
+          image: mongo:7
+          ports: [{ name: mongo, containerPort: 27017 }]
+          envFrom: [{ secretRef: { name: mongodb-secret } }]   # MONGO_INITDB_ROOT_USERNAME/PASSWORD
+          startupProbe: { tcpSocket: { port: mongo }, periodSeconds: 3, failureThreshold: 40 }
+          livenessProbe: { tcpSocket: { port: mongo }, periodSeconds: 10 }
+          readinessProbe: { tcpSocket: { port: mongo }, periodSeconds: 5 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 768Mi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: data, mountPath: /data/db }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 2Gi } } }

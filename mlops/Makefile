@@ -1,4 +1,4 @@
-ROOT_NET ?= changxue-app_default
+ROOT_NET ?= changxue_default
 
 .PHONY: up down logs repro mlflow-ui lint-prom
 

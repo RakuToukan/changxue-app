@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.expo
+**/.env
+**/.env.*
+.git
+experiments/results
+mlops
+docs
+k8s

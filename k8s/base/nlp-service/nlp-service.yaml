@@ -1,0 +1,51 @@
+# ASUMSI port 8000 dan /healthz, /readyz (kontrak dengan Fajar).
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: nlp-service-config }
+data:
+  LLM_URL: http://llm-service:11434
+  LLM_MODEL: changxue
+---
+apiVersion: v1
+kind: Service
+metadata: { name: nlp-service, labels: { app.kubernetes.io/name: nlp-service, app.kubernetes.io/component: nlp } }
+spec:
+  selector: { app.kubernetes.io/name: nlp-service }
+  ports: [{ name: http, port: 8000, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: nlp-service, labels: { app.kubernetes.io/name: nlp-service, app.kubernetes.io/component: nlp } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: nlp-service } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: nlp-service, app.kubernetes.io/component: nlp } }
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: nlp-service
+          image: changxue/nlp-service:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ name: http, containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: nlp-service-config } }]
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 3, failureThreshold: 40 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5, failureThreshold: 3 }
+          # Nilai S1; overlay s2/s3 menggantinya. HPA butuh requests.cpu.
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 250m, memory: 256Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: nlp-service }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: nlp-service }
+  minReplicas: 1
+  maxReplicas: 4
+  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } } }]

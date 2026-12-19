@@ -1,0 +1,26 @@
+# /api/* → api (prefix /api dibuang), selebihnya → web.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    # /translate/line bisa 60 detik di nlp-service
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "75"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - { path: /api(/|$)(.*), pathType: ImplementationSpecific, backend: { service: { name: api, port: { name: http } } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: web }
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: web, port: { name: http } } } }
