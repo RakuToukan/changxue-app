@@ -13,6 +13,7 @@ import { jobs } from './routes/jobs';
 import { decks } from './routes/decks';
 import { study } from './routes/study';
 import { translateRoute } from './routes/translate';
+import { docs } from './routes/docs';
 
 const QUIET = new Set(['/healthz', '/readyz', '/metrics']);
 
@@ -50,6 +51,7 @@ export function buildApp() {
     res.set('content-type', registry.contentType).send(await registry.metrics());
   });
 
+  app.use('/docs', docs);
   app.use('/auth', auth);
   app.use('/songs', songs);
   app.use('/jobs', jobs);

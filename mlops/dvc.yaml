@@ -1,0 +1,13 @@
+# Kerangka. Tahap dan keluaran nyata menunggu keputusan dengan Fajar (model/prompt) dan Rafif.
+stages:
+  evaluate:
+    cmd: python pipelines/evaluate.py
+    deps:
+      - pipelines/evaluate.py
+      - data/eval
+    params:
+      - eval
+      - mlflow
+    metrics:
+      - metrics.json:
+          cache: false

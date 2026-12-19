@@ -1,26 +1,33 @@
+/** Kertas dan tinta: latar krem, teks tinta, satu aksen scarlet. */
 export const colors = {
-  primary: '#5B5BF0',
+  primary: '#D91E0F',      // scarlet; teks putih di atasnya 5.1:1
   primaryText: '#FFFFFF',
-  background: '#F6F4FC',
-  surface: '#FFFFFF',
-  muted: '#F1F0F6',
-  text: '#111111',
-  textMuted: '#55556B',
-  border: '#E4E3EC',
-  danger: '#D93025',
-  dangerSoft: '#FFE2E2',
-  success: '#16A34A',
-  successSoft: '#D1EBD6',
-  track: '#DDDCE3',
-  tint: '#EFEEFC',
+  primaryPressed: '#B4160A',
+  background: '#F6F0E4',
+  surface: '#FFFCF5',
+  muted: '#EDE4D3',
+  text: '#1E1915',
+  textMuted: '#6A5E52',    // 5.2:1 di atas background
+  border: '#DDD0BA',
+  danger: '#A81C10',
+  dangerSoft: '#F7DEDA',
+  success: '#2F6B4F',
+  successSoft: '#DCEBDD',
+  track: '#E4D8C2',
+  tint: '#FBE3DF',
 };
 
-/** Warna badge kategori kesulitan. */
+/** Badge kategori kesulitan; pasangan teks/latar masing-masing ≥ 4.5:1. */
 export const categoryColor: Record<string, { bg: string; fg: string }> = {
-  mudah: { bg: '#D1EBD6', fg: '#14532D' },
-  sedang: { bg: '#FFF0C2', fg: '#6B4E00' },
-  sulit: { bg: '#FFE2E2', fg: '#8A1C14' },
+  mudah: { bg: '#DCEBDD', fg: '#1F4A35' },
+  sedang: { bg: '#F6E3B0', fg: '#5C3E00' },
+  sulit: { bg: '#F7DEDA', fg: '#7A1F17' },
 };
 
-/** Satu warna per level HSK 1-6 untuk bar distribusi. */
-export const hskColor = ['#7BC47F', '#A8CF6B', '#E7D04F', '#F2A93B', '#EC7A45', '#D9534F'];
+/** Level HSK 1-6: satu ramp hangat dari terang ke gelap, level makin tinggi makin pekat. */
+export const hskColor = ['#E6D2AE', '#DDB88A', '#D19868', '#C0744C', '#A94E38', '#862A22'];
+
+export const fonts = {
+  /** Hanzi memakai serif agar goresan terbaca; Noto Serif SC bila ada, jika tidak serif sistem. */
+  hanzi: '"Noto Serif SC", "Songti SC", "SimSun", serif',
+};

@@ -10,6 +10,10 @@ export const signToken = (userId: string, name: string) =>
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const h = req.headers.authorization;
+  if (!h && config.guestMode) {
+    (req as AuthedRequest).userId = 'guest';
+    return next();
+  }
   if (!h?.startsWith('Bearer ')) return fail(res, 401, 'Token tidak ada');
   try {
     const p = jwt.verify(h.slice(7), config.jwtSecret, { algorithms: ['HS256'] }) as jwt.JwtPayload;

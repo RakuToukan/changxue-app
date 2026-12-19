@@ -1,0 +1,7 @@
+# TODO: sesuaikan dengan PRD Rafif dan keluaran Fajar
+eval:
+  dataset: data/eval/lyrics_eval.jsonl
+  nlp_url: http://localhost:8000
+mlflow:
+  tracking_uri: http://localhost:5001
+  experiment: changxue-nlp
