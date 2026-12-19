@@ -1,10 +1,10 @@
-# ASUMSI port 8000 dan /healthz, /readyz (kontrak dengan Fajar).
+# Port 8000; /healthz = hidup, /readyz = model LightGBM termuat dan llm-service menjawab.
 apiVersion: v1
 kind: ConfigMap
 metadata: { name: nlp-service-config }
 data:
-  LLM_URL: http://llm-service:11434
-  LLM_MODEL: changxue
+  OLLAMA_URL: http://llm-service:11434
+  OLLAMA_MODEL: changxue
 ---
 apiVersion: v1
 kind: Service

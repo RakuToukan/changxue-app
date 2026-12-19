@@ -3,7 +3,7 @@ kind: ConfigMap
 metadata: { name: llm-service-config }
 data:
   # TODO: model dari Fajar. Pod tidak akan siap sampai ini diisi dengan model Ollama yang valid.
-  LLM_MODEL: ganti-dengan-model-dari-fajar
+  LLM_MODEL: qwen3:4b-instruct-2507-q4_K_M
   # Kosong = bawaan Ollama. Diisi "2" oleh overlay s2-nt2 (hipotesis H2).
   NUM_THREAD: ""
 ---

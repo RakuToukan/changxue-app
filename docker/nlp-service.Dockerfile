@@ -1,6 +1,5 @@
-# ASUMSI (kode milik Fajar belum ada): direktori `nlp-service/` berisi pyproject.toml, paket `nlp_service`
-# dengan aplikasi ASGI `nlp_service.main:app`, port 8000, /healthz, /readyz, /v1/analyze, /v1/translate,
-# dan kamus CC-CEDICT di `nlp-service/data/cedict_ts.u8`. Sesuaikan setelah kontrak final.
+# nlp-service (Fajar): FastAPI, port 8000. Data (kamus, model LightGBM) dan prompt disalin ke image;
+# bobot LLM TIDAK ada di sini (ada di llm-service). Siapkan data lebih dulu: python model/fetch_data.py && python model/train_hsk.py
 FROM python:3.12 AS build
 WORKDIR /src
 COPY nlp-service/ ./
@@ -13,7 +12,8 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --from=build /wheels /wheels
 RUN pip install --no-cache-dir /wheels/*.whl uvicorn && rm -rf /wheels
 COPY --chown=10001:10001 nlp-service/data /data
-ENV PYTHONUNBUFFERED=1 CEDICT_PATH=/data/cedict_ts.u8
+COPY --chown=10001:10001 model/prompts /prompts
+ENV PYTHONUNBUFFERED=1 DATA_DIR=/data PROMPT_PATH=/prompts/translate_v1.json
 USER 10001
 EXPOSE 8000
 # uvicorn sebagai PID 1 menerima SIGTERM langsung.

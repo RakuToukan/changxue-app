@@ -6,3 +6,9 @@ app/dist
 .env
 .env.local
 !.env.example
+__pycache__
+*.egg-info
+.venv*
+.pytest_cache
+model/data/flores200
+model/results/*.json

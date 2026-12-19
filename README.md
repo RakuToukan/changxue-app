@@ -47,7 +47,7 @@ make deploy OVERLAY=demo           # atau s1 | s2 | s2-nt2 | s3-1x4 | s3-2x2
 
 Secret dibuat dari `docker/.env` oleh `make secrets` (tidak ada nilai rahasia di manifest). Web di `http://<ip>/`, API di `http://<ip>/api`, dokumentasi di `http://<ip>/api/docs`. Urutan demo dosen: [docs/demo.md](docs/demo.md). Ukuran image: [docs/image-sizes.md](docs/image-sizes.md).
 
-**Asumsi yang harus dikonfirmasi dengan Fajar:** port `nlp-service` 8000 dan probe `/healthz`, `/readyz`; direktori `nlp-service/` dengan `pyproject.toml` dan modul `nlp_service.main:app`; variabel `LLM_MODEL` di ConfigMap `llm-service-config` masih berisi placeholder dan harus diisi nama model Ollama sungguhan. Selama itu belum ada, `llm-service` dan `nlp-service` tidak bisa siap.
+**Bagian Fajar** ada di `nlp-service/` (FastAPI) dan `model/` (latih, evaluasi, dokumentasi model). Siapkan data dan model lebih dulu, baru bangun image: `python model/fetch_data.py && python model/train_hsk.py` (lihat [model/README.md](model/README.md)). Model Ollama yang dipakai ada di variabel `LLM_MODEL` (`docker/.env`, ConfigMap `llm-service-config`): isi `qwen3:4b-instruct-2507-q4_K_M`. Tanpa `nlp-service/data/hsk_lgbm.txt`, `/readyz` mengembalikan 503 dan `/v1/analyze` gagal untuk kata di luar daftar HSK.
 
 ## Dokumentasi API (Swagger UI)
 
