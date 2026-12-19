@@ -4,7 +4,9 @@
 **/.env
 **/.env.*
 .git
-experiments/results
+.github
+experiments
 mlops
 docs
 k8s
+/*.md
