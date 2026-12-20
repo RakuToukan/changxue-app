@@ -1,0 +1,226 @@
+LAST SEEN   TYPE      REASON                  OBJECT                                 MESSAGE
+13m         Normal    Scheduled               pod/nlp-service-f9b48f4ff-r5lkh        Successfully assigned changxue/nlp-service-f9b48f4ff-r5lkh to changxue-worker
+49m         Normal    Scheduled               pod/mongodb-0                          Successfully assigned changxue/mongodb-0 to changxue-worker
+20s         Normal    Scheduled               pod/nlp-service-7c6666fbd6-mkc54       Successfully assigned changxue/nlp-service-7c6666fbd6-mkc54 to changxue-worker2
+17m         Normal    Scheduled               pod/nlp-service-8484c7cff9-6ncgt       Successfully assigned changxue/nlp-service-8484c7cff9-6ncgt to changxue-worker2
+4m58s       Normal    Scheduled               pod/nlp-service-6d544bcd9d-2dhlp       Successfully assigned changxue/nlp-service-6d544bcd9d-2dhlp to changxue-worker
+49m         Normal    Scheduled               pod/llm-service-7594f5fb88-hxhlj       Successfully assigned changxue/llm-service-7594f5fb88-hxhlj to changxue-worker2
+13m         Normal    Scheduled               pod/nlp-service-8484c7cff9-jdjd8       Successfully assigned changxue/nlp-service-8484c7cff9-jdjd8 to changxue-worker2
+55m         Normal    Scheduled               pod/api-75fcf8b4fb-cxgvk               Successfully assigned changxue/api-75fcf8b4fb-cxgvk to changxue-worker
+21s         Normal    Scheduled               pod/nlp-service-6b69899896-nlpt9       Successfully assigned changxue/nlp-service-6b69899896-nlpt9 to changxue-worker
+15m         Normal    Scheduled               pod/web-75cb658985-ww46v               Successfully assigned changxue/web-75cb658985-ww46v to changxue-worker
+55m         Normal    Scheduled               pod/nlp-service-69bffb6979-twfvf       Successfully assigned changxue/nlp-service-69bffb6979-twfvf to changxue-worker
+13m         Normal    Scheduled               pod/nlp-service-f9b48f4ff-htbk4        Successfully assigned changxue/nlp-service-f9b48f4ff-htbk4 to changxue-worker
+30m         Normal    Scheduled               pod/nlp-service-79565bc787-bzrcw       Successfully assigned changxue/nlp-service-79565bc787-bzrcw to changxue-worker2
+4m59s       Warning   FailedScheduling        pod/llm-service-7594f5fb88-qh9ks       running PreBind plugin "VolumeBinding": binding volumes: pod does not exist any more: pod "llm-service-7594f5fb88-qh9ks" not found
+55m         Warning   FailedScheduling        pod/llm-service-7594f5fb88-hxhlj       running PreBind plugin "VolumeBinding": context canceled
+6m36s       Normal    Scheduled               pod/nlp-service-5c886b79f-s2b2t        Successfully assigned changxue/nlp-service-5c886b79f-s2b2t to changxue-worker2
+21s         Normal    Scheduled               pod/web-75cb658985-blzp7               Successfully assigned changxue/web-75cb658985-blzp7 to changxue-worker
+5m          Normal    Scheduled               pod/web-75cb658985-6t2l7               Successfully assigned changxue/web-75cb658985-6t2l7 to changxue-worker2
+13m         Normal    Scheduled               pod/web-75cb658985-gjw9c               Successfully assigned changxue/web-75cb658985-gjw9c to changxue-worker
+20s         Warning   FailedScheduling        pod/llm-service-5bd77c5db-2ntdh        running PreBind plugin "VolumeBinding": binding volumes: pod does not exist any more: pod "llm-service-5bd77c5db-2ntdh" not found
+15m         Warning   FailedScheduling        pod/llm-service-7594f5fb88-7hp4z       running PreBind plugin "VolumeBinding": binding volumes: pod does not exist any more: pod "llm-service-7594f5fb88-7hp4z" not found
+49m         Normal    Scheduled               pod/redis-0                            Successfully assigned changxue/redis-0 to changxue-worker
+17m         Normal    Scheduled               pod/api-69f6b88896-289rc               Successfully assigned changxue/api-69f6b88896-289rc to changxue-worker2
+13m         Warning   FailedScheduling        pod/llm-service-7594f5fb88-g8qpj       running PreBind plugin "VolumeBinding": binding volumes: pod does not exist any more: pod "llm-service-7594f5fb88-g8qpj" not found
+58m         Normal    Sync                    ingress/api                            Scheduled for sync
+58m         Normal    Sync                    ingress/web                            Scheduled for sync
+55m         Normal    SuccessfulCreate        replicaset/nlp-service-69bffb6979      Created pod: nlp-service-69bffb6979-twfvf
+55m         Normal    WaitForFirstConsumer    persistentvolumeclaim/data-redis-0     waiting for first consumer to be created before binding
+55m         Normal    SuccessfulCreate        replicaset/llm-service-7594f5fb88      Created pod: llm-service-7594f5fb88-hxhlj
+55m         Normal    ScalingReplicaSet       deployment/llm-service                 Scaled up replica set llm-service-7594f5fb88 from 0 to 1
+55m         Normal    WaitForFirstConsumer    persistentvolumeclaim/data-mongodb-0   waiting for first consumer to be created before binding
+55m         Normal    WaitForFirstConsumer    persistentvolumeclaim/llm-models       waiting for first consumer to be created before binding
+55m         Normal    SuccessfulCreate        statefulset/mongodb                    Create Claim data-mongodb-0 Pod mongodb-0 in StatefulSet mongodb success
+55m         Normal    SuccessfulCreate        statefulset/redis                      Create Claim data-redis-0 Pod redis-0 in StatefulSet redis success
+55m         Normal    ScalingReplicaSet       deployment/api                         Scaled up replica set api-75fcf8b4fb from 0 to 1
+55m         Normal    SuccessfulCreate        statefulset/redis                      Create Pod redis-0 in StatefulSet redis successful
+55m         Normal    SuccessfulCreate        statefulset/mongodb                    Create Pod mongodb-0 in StatefulSet mongodb successful
+55m         Normal    SuccessfulCreate        replicaset/api-75fcf8b4fb              Created pod: api-75fcf8b4fb-cxgvk
+55m         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-69bffb6979 from 0 to 1
+55m         Normal    ExternalProvisioning    persistentvolumeclaim/llm-models       Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+55m         Normal    Provisioning            persistentvolumeclaim/llm-models       External provisioner is provisioning volume for claim "changxue/llm-models"
+55m         Normal    ExternalProvisioning    persistentvolumeclaim/data-redis-0     Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+55m         Normal    Provisioning            persistentvolumeclaim/data-redis-0     External provisioner is provisioning volume for claim "changxue/data-redis-0"
+55m         Normal    Provisioning            persistentvolumeclaim/data-mongodb-0   External provisioner is provisioning volume for claim "changxue/data-mongodb-0"
+55m         Normal    ExternalProvisioning    persistentvolumeclaim/data-mongodb-0   Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+54m         Normal    ProvisioningSucceeded   persistentvolumeclaim/llm-models       Successfully provisioned volume pvc-e5fc0a85-27f1-42c6-9f45-6e17402c12f0
+54m         Normal    ProvisioningSucceeded   persistentvolumeclaim/data-redis-0     Successfully provisioned volume pvc-7e888f1a-d64f-4bc1-8cfa-01d22d5522ef
+54m         Normal    ProvisioningSucceeded   persistentvolumeclaim/data-mongodb-0   Successfully provisioned volume pvc-70246c0a-b6f2-4072-a01a-f9d7e3c63fed
+53m         Warning   Unhealthy               pod/api-75fcf8b4fb-cxgvk               Startup probe failed: Get "http://10.244.1.6:5000/healthz": dial tcp 10.244.1.6:5000: connect: connection refused
+53m         Warning   Unhealthy               pod/nlp-service-69bffb6979-twfvf       Startup probe failed: Get "http://10.244.1.4:8000/healthz": dial tcp 10.244.1.4:8000: connect: connection refused (Client.Timeout exceeded while awaiting headers)
+49m         Normal    Pulling                 pod/mongodb-0                          Pulling image "mongo:7"
+49m         Normal    Pulling                 pod/redis-0                            Pulling image "redis:7-alpine"
+46m         Normal    Pulled                  pod/mongodb-0                          Successfully pulled image "mongo:7" in 2m43.438s (2m43.438s including waiting). Image size: 301413971 bytes.
+46m         Normal    Started                 pod/mongodb-0                          Container started
+46m         Normal    Created                 pod/mongodb-0                          Container created
+46m         Normal    Pulling                 pod/llm-service-7594f5fb88-hxhlj       Pulling image "changxue/llm-service:dev"
+46m         Warning   Failed                  pod/llm-service-7594f5fb88-hxhlj       Failed to pull image "changxue/llm-service:dev": failed to pull and unpack image "docker.io/changxue/llm-service:dev": failed to resolve reference "docker.io/changxue/llm-service:dev": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+46m         Warning   Failed                  pod/llm-service-7594f5fb88-hxhlj       Error: ErrImagePull
+46m         Normal    Pulled                  pod/redis-0                            Successfully pulled image "redis:7-alpine" in 26.948s (3m10.17s including waiting). Image size: 16432706 bytes.
+46m         Normal    Started                 pod/redis-0                            Container started
+46m         Normal    Created                 pod/redis-0                            Container created
+46m         Warning   Unhealthy               pod/mongodb-0                          Startup probe failed: dial tcp 10.244.1.9:27017: connect: connection refused
+46m         Normal    Killing                 pod/api-75fcf8b4fb-cxgvk               Container api failed startup probe, will be restarted
+44m         Warning   Failed                  pod/llm-service-7594f5fb88-hxhlj       Error: ImagePullBackOff
+44m         Normal    BackOff                 pod/llm-service-7594f5fb88-hxhlj       Back-off pulling image "changxue/llm-service:dev"
+42m         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-79565bc787 from 0 to 1
+40m         Normal    Created                 pod/api-75fcf8b4fb-cxgvk               Container created
+40m         Normal    Started                 pod/api-75fcf8b4fb-cxgvk               Container started
+40m         Normal    Started                 pod/nlp-service-69bffb6979-twfvf       Container started
+35m         Normal    Created                 pod/nlp-service-69bffb6979-twfvf       Container created
+34m         Warning   Unhealthy               pod/nlp-service-69bffb6979-twfvf       Startup probe failed: Get "http://10.244.1.4:8000/healthz": dial tcp 10.244.1.4:8000: connect: connection refused
+30m         Normal    SuccessfulCreate        replicaset/nlp-service-79565bc787      Created pod: nlp-service-79565bc787-bzrcw
+26m         Normal    Pulled                  pod/nlp-service-69bffb6979-twfvf       Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+24m         Warning   Unhealthy               pod/api-75fcf8b4fb-cxgvk               Readiness probe failed: Get "http://10.244.1.6:5000/readyz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+24m         Warning   Unhealthy               pod/nlp-service-69bffb6979-twfvf       Startup probe failed: Get "http://10.244.1.4:8000/healthz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+23m         Warning   Unhealthy               pod/nlp-service-79565bc787-bzrcw       Startup probe failed: Get "http://10.244.2.7:8000/healthz": dial tcp 10.244.2.7:8000: connect: connection refused
+23m         Warning   Unhealthy               pod/redis-0                            Readiness probe failed: dial tcp 10.244.1.10:6379: i/o timeout
+23m         Normal    Killing                 pod/api-75fcf8b4fb-cxgvk               Container api failed liveness probe, will be restarted
+22m         Normal    Pulled                  pod/api-75fcf8b4fb-cxgvk               Container image "changxue/api:dev" already present on machine and can be accessed by the pod
+22m         Normal    Killing                 pod/nlp-service-69bffb6979-twfvf       Container nlp-service failed startup probe, will be restarted
+21m         Normal    Killing                 pod/nlp-service-79565bc787-bzrcw       Container nlp-service failed startup probe, will be restarted
+18m         Warning   BackOff                 pod/api-75fcf8b4fb-cxgvk               Back-off restarting failed container api in pod api-75fcf8b4fb-cxgvk_changxue(daf02157-cd1c-48cc-a44b-d370db33600b)
+18m         Warning   BackOff                 pod/nlp-service-69bffb6979-twfvf       Back-off restarting failed container nlp-service in pod nlp-service-69bffb6979-twfvf_changxue(899fc0f1-17c7-48ee-816f-d2ca43cb2d5f)
+17m         Normal    WaitForFirstConsumer    persistentvolumeclaim/llm-models       waiting for first consumer to be created before binding
+17m         Normal    SuccessfulDelete        replicaset/nlp-service-69bffb6979      Deleted pod: nlp-service-69bffb6979-twfvf
+17m         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-8484c7cff9 from 0 to 1
+17m         Normal    SuccessfulCreate        replicaset/api-69f6b88896              Created pod: api-69f6b88896-289rc
+17m         Normal    ScalingReplicaSet       deployment/api                         Scaled up replica set api-69f6b88896 from 0 to 1
+17m         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled down replica set nlp-service-69bffb6979 from 1 to 0
+17m         Normal    SuccessfulCreate        replicaset/nlp-service-8484c7cff9      Created pod: nlp-service-8484c7cff9-6ncgt
+17m         Normal    Pulled                  pod/api-69f6b88896-289rc               Container image "changxue/api:dev" already present on machine and can be accessed by the pod
+17m         Normal    Created                 pod/api-69f6b88896-289rc               Container created
+17m         Normal    Started                 pod/api-69f6b88896-289rc               Container started
+17m         Warning   Unhealthy               pod/api-69f6b88896-289rc               Startup probe failed: Get "http://10.244.2.9:5000/healthz": dial tcp 10.244.2.9:5000: connect: connection refused
+17m         Normal    SuccessfulDelete        replicaset/api-75fcf8b4fb              Deleted pod: api-75fcf8b4fb-cxgvk
+17m         Normal    ScalingReplicaSet       deployment/api                         Scaled down replica set api-75fcf8b4fb from 1 to 0
+16m         Warning   BackOff                 pod/nlp-service-8484c7cff9-6ncgt       Back-off restarting failed container nlp-service in pod nlp-service-8484c7cff9-6ncgt_changxue(41d92198-99cb-4b26-8805-40fbfa34e56c)
+16m         Warning   Unhealthy               pod/nlp-service-8484c7cff9-6ncgt       Startup probe failed: Get "http://10.244.2.8:8000/healthz": dial tcp 10.244.2.8:8000: connect: connection refused
+15m         Normal    Created                 pod/nlp-service-79565bc787-bzrcw       Container created
+15m         Normal    Pulled                  pod/nlp-service-79565bc787-bzrcw       Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+15m         Normal    Started                 pod/nlp-service-79565bc787-bzrcw       Container started
+15m         Normal    SuccessfulCreate        replicaset/web-75cb658985              Created pod: web-75cb658985-ww46v
+15m         Normal    WaitForFirstConsumer    persistentvolumeclaim/llm-models       waiting for first consumer to be created before binding
+15m         Normal    ScalingReplicaSet       deployment/llm-service                 Scaled up replica set llm-service-7594f5fb88 from 0 to 1
+15m         Normal    Provisioning            persistentvolumeclaim/llm-models       External provisioner is provisioning volume for claim "changxue/llm-models"
+15m         Normal    SuccessfulCreate        replicaset/llm-service-7594f5fb88      Created pod: llm-service-7594f5fb88-7hp4z
+15m         Normal    ExternalProvisioning    persistentvolumeclaim/llm-models       Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+15m         Normal    SuccessfulDelete        replicaset/web-75cb658985              Deleted pod: web-75cb658985-ww46v
+15m         Normal    Pulling                 pod/web-75cb658985-ww46v               Pulling image "changxue/web:dev"
+15m         Warning   Failed                  pod/web-75cb658985-ww46v               Error: ErrImagePull
+15m         Warning   Failed                  pod/web-75cb658985-ww46v               Failed to pull image "changxue/web:dev": failed to pull and unpack image "docker.io/changxue/web:dev": failed to resolve reference "docker.io/changxue/web:dev": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+15m         Normal    ProvisioningSucceeded   persistentvolumeclaim/llm-models       Successfully provisioned volume pvc-e51192f7-6e16-4249-9814-6fcca1e403f4
+15m         Normal    Created                 pod/nlp-service-8484c7cff9-6ncgt       Container created
+15m         Normal    Pulled                  pod/nlp-service-8484c7cff9-6ncgt       Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+15m         Normal    Started                 pod/nlp-service-8484c7cff9-6ncgt       Container started
+14m         Warning   BackOff                 pod/nlp-service-79565bc787-bzrcw       Back-off restarting failed container nlp-service in pod nlp-service-79565bc787-bzrcw_changxue(17d5a364-aa77-4459-9b17-5d2b9d7c982a)
+13m         Normal    SuccessfulDelete        replicaset/nlp-service-79565bc787      Deleted pod: nlp-service-79565bc787-bzrcw
+13m         Normal    SuccessfulCreate        replicaset/web-75cb658985              Created pod: web-75cb658985-gjw9c
+13m         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled down replica set nlp-service-79565bc787 from 1 to 0
+13m         Normal    SuccessfulCreate        replicaset/llm-service-7594f5fb88      Created pod: llm-service-7594f5fb88-g8qpj
+13m         Normal    Provisioning            persistentvolumeclaim/llm-models       External provisioner is provisioning volume for claim "changxue/llm-models"
+13m         Normal    WaitForFirstConsumer    persistentvolumeclaim/llm-models       waiting for first consumer to be created before binding
+13m         Normal    SuccessfulCreate        replicaset/nlp-service-f9b48f4ff       Created pod: nlp-service-f9b48f4ff-htbk4
+13m         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-f9b48f4ff from 0 to 1
+13m         Normal    ScalingReplicaSet       deployment/llm-service                 Scaled up replica set llm-service-7594f5fb88 from 0 to 1
+13m         Normal    SuccessfulDelete        replicaset/web-75cb658985              Deleted pod: web-75cb658985-gjw9c
+13m         Normal    ExternalProvisioning    persistentvolumeclaim/llm-models       Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+13m         Normal    SuccessfulCreate        replicaset/nlp-service-f9b48f4ff       Created pod: nlp-service-f9b48f4ff-r5lkh
+13m         Normal    Pulling                 pod/web-75cb658985-gjw9c               Pulling image "changxue/web:dev"
+13m         Normal    SuccessfulCreate        replicaset/nlp-service-8484c7cff9      Created pod: nlp-service-8484c7cff9-jdjd8
+13m         Normal    Pulled                  pod/nlp-service-f9b48f4ff-htbk4        Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+13m         Normal    Created                 pod/nlp-service-f9b48f4ff-htbk4        Container created
+13m         Normal    Started                 pod/nlp-service-f9b48f4ff-htbk4        Container started
+13m         Warning   Failed                  pod/web-75cb658985-gjw9c               Error: ErrImagePull
+13m         Normal    Killing                 pod/nlp-service-f9b48f4ff-htbk4        Stopping container nlp-service
+13m         Warning   Failed                  pod/web-75cb658985-gjw9c               Failed to pull image "changxue/web:dev": failed to pull and unpack image "docker.io/changxue/web:dev": failed to resolve reference "docker.io/changxue/web:dev": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+13m         Normal    ProvisioningSucceeded   persistentvolumeclaim/llm-models       Successfully provisioned volume pvc-1d65a8da-3e36-4415-b520-3a6fb64b2d78
+13m         Warning   Unhealthy               pod/nlp-service-f9b48f4ff-r5lkh        Startup probe failed: Get "http://10.244.1.14:8000/healthz": dial tcp 10.244.1.14:8000: connect: connection refused
+13m         Normal    Started                 pod/nlp-service-8484c7cff9-jdjd8       Container started
+13m         Normal    Created                 pod/nlp-service-8484c7cff9-jdjd8       Container created
+13m         Normal    Pulled                  pod/nlp-service-8484c7cff9-jdjd8       Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+13m         Warning   Unhealthy               pod/nlp-service-8484c7cff9-jdjd8       Startup probe failed: Get "http://10.244.2.13:8000/healthz": dial tcp 10.244.2.13:8000: connect: connection refused
+13m         Normal    SuccessfulDelete        replicaset/nlp-service-8484c7cff9      Deleted pod: nlp-service-8484c7cff9-jdjd8
+13m         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled down replica set nlp-service-8484c7cff9 from 1 to 0
+13m         Normal    Killing                 pod/nlp-service-8484c7cff9-jdjd8       Stopping container nlp-service
+10m         Normal    Sync                    ingress/web                            Scheduled for sync
+10m         Normal    Sync                    ingress/api                            Scheduled for sync
+9m25s       Warning   Unhealthy               pod/redis-0                            Liveness probe failed: dial tcp 10.244.1.10:6379: i/o timeout
+9m25s       Warning   Unhealthy               pod/mongodb-0                          Readiness probe failed: dial tcp 10.244.1.9:27017: i/o timeout
+9m23s       Warning   Unhealthy               pod/nlp-service-f9b48f4ff-r5lkh        Liveness probe failed: Get "http://10.244.1.14:8000/healthz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+9m22s       Normal    Killing                 pod/nlp-service-f9b48f4ff-r5lkh        Container nlp-service failed liveness probe, will be restarted
+9m17s       Warning   Unhealthy               pod/nlp-service-f9b48f4ff-r5lkh        Readiness probe failed: Get "http://10.244.1.14:8000/readyz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m42s       Normal    Pulled                  pod/nlp-service-f9b48f4ff-r5lkh        Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+8m41s       Normal    Started                 pod/nlp-service-f9b48f4ff-r5lkh        Container started
+8m41s       Normal    Created                 pod/nlp-service-f9b48f4ff-r5lkh        Container created
+8m40s       Warning   Unhealthy               pod/nlp-service-f9b48f4ff-r5lkh        Readiness probe failed: Get "http://10.244.1.14:8000/readyz": dial tcp 10.244.1.14:8000: connect: connection refused
+8m12s       Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-5c886b79f from 0 to 1
+8m12s       Normal    WaitForFirstConsumer    persistentvolumeclaim/llm-models       waiting for first consumer to be created before binding
+8m12s       Normal    ScalingReplicaSet       deployment/llm-service                 Scaled up replica set llm-service-7594f5fb88 from 0 to 1
+8m12s       Normal    SuccessfulCreate        replicaset/llm-service-7594f5fb88      Created pod: llm-service-7594f5fb88-vxhc5
+8m12s       Normal    SuccessfulCreate        replicaset/nlp-service-5c886b79f       Created pod: nlp-service-5c886b79f-s2b2t
+8m11s       Normal    SuccessfulCreate        replicaset/web-75cb658985              Created pod: web-75cb658985-6w642
+8m11s       Normal    WaitForPodScheduled     persistentvolumeclaim/llm-models       waiting for pod llm-service-7594f5fb88-vxhc5 to be scheduled
+8m11s       Normal    SuccessfulDelete        replicaset/web-75cb658985              Deleted pod: web-75cb658985-6w642
+8m11s       Normal    ScalingReplicaSet       deployment/web                         Scaled up replica set web-75cb658985 from 0 to 1
+8m11s       Normal    ScalingReplicaSet       deployment/web                         Scaled down replica set web-75cb658985 from 1 to 0
+6m36s       Normal    Created                 pod/nlp-service-5c886b79f-s2b2t        Container created
+6m36s       Normal    Pulled                  pod/nlp-service-5c886b79f-s2b2t        Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+6m35s       Normal    Started                 pod/nlp-service-5c886b79f-s2b2t        Container started
+6m3s        Warning   Unhealthy               pod/nlp-service-5c886b79f-s2b2t        Startup probe failed: Get "http://10.244.2.15:8000/healthz": dial tcp 10.244.2.15:8000: connect: connection refused
+6m          Normal    Killing                 pod/nlp-service-f9b48f4ff-r5lkh        Stopping container nlp-service
+6m          Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled down replica set nlp-service-f9b48f4ff from 1 to 0
+6m          Normal    SuccessfulDelete        replicaset/nlp-service-f9b48f4ff       Deleted pod: nlp-service-f9b48f4ff-r5lkh
+5m1s        Normal    WaitForFirstConsumer    persistentvolumeclaim/llm-models       waiting for first consumer to be created before binding
+5m1s        Normal    Provisioning            persistentvolumeclaim/llm-models       External provisioner is provisioning volume for claim "changxue/llm-models"
+5m1s        Normal    SuccessfulCreate        replicaset/llm-service-7594f5fb88      Created pod: llm-service-7594f5fb88-qh9ks
+5m1s        Normal    ScalingReplicaSet       deployment/llm-service                 Scaled up replica set llm-service-7594f5fb88 from 0 to 1
+5m1s        Normal    SuccessfulCreate        replicaset/web-75cb658985              Created pod: web-75cb658985-6t2l7
+5m          Normal    SuccessfulDelete        replicaset/web-75cb658985              Deleted pod: web-75cb658985-6t2l7
+5m          Normal    Pulling                 pod/web-75cb658985-6t2l7               Pulling image "changxue/web:dev"
+5m          Normal    ExternalProvisioning    persistentvolumeclaim/llm-models       Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+4m59s       Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-6d544bcd9d from 0 to 1
+4m59s       Normal    SuccessfulCreate        replicaset/nlp-service-6d544bcd9d      Created pod: nlp-service-6d544bcd9d-2dhlp
+4m58s       Normal    Created                 pod/nlp-service-6d544bcd9d-2dhlp       Container created
+4m58s       Normal    Pulled                  pod/nlp-service-6d544bcd9d-2dhlp       Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+4m58s       Normal    Started                 pod/nlp-service-6d544bcd9d-2dhlp       Container started
+4m57s       Warning   Failed                  pod/web-75cb658985-6t2l7               Error: ErrImagePull
+4m57s       Warning   Failed                  pod/web-75cb658985-6t2l7               Failed to pull image "changxue/web:dev": failed to pull and unpack image "docker.io/changxue/web:dev": failed to resolve reference "docker.io/changxue/web:dev": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+4m55s       Normal    ProvisioningSucceeded   persistentvolumeclaim/llm-models       Successfully provisioned volume pvc-2f02e239-a913-424a-a085-8fcdbf9beb3c
+4m35s       Warning   Unhealthy               pod/api-69f6b88896-289rc               Readiness probe failed: Get "http://10.244.2.9:5000/readyz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+4m34s       Warning   Unhealthy               pod/mongodb-0                          Liveness probe failed: dial tcp 10.244.1.9:27017: i/o timeout
+4m28s       Warning   Unhealthy               pod/nlp-service-5c886b79f-s2b2t        Readiness probe failed: HTTP probe failed with statuscode: 503
+4m26s       Warning   Unhealthy               pod/nlp-service-6d544bcd9d-2dhlp       Startup probe failed: Get "http://10.244.1.16:8000/healthz": dial tcp 10.244.1.16:8000: connect: connection refused
+4m17s       Normal    Killing                 pod/nlp-service-5c886b79f-s2b2t        Stopping container nlp-service
+4m17s       Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled down replica set nlp-service-5c886b79f from 1 to 0
+4m17s       Normal    SuccessfulDelete        replicaset/nlp-service-5c886b79f       Deleted pod: nlp-service-5c886b79f-s2b2t
+4m10s       Warning   Unhealthy               pod/nlp-service-5c886b79f-s2b2t        Readiness probe failed: Get "http://10.244.2.15:8000/readyz": dial tcp 10.244.2.15:8000: connect: connection refused
+22s         Normal    SuccessfulCreate        replicaset/nlp-service-6b69899896      Created pod: nlp-service-6b69899896-nlpt9
+22s         Normal    SuccessfulCreate        replicaset/llm-service-5bd77c5db       Created pod: llm-service-5bd77c5db-2ntdh
+22s         Normal    ScalingReplicaSet       deployment/web                         Scaled up replica set web-75cb658985 from 0 to 1
+22s         Normal    WaitForFirstConsumer    persistentvolumeclaim/llm-models       waiting for first consumer to be created before binding
+22s         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-6b69899896 from 0 to 1
+22s         Normal    Provisioning            persistentvolumeclaim/llm-models       External provisioner is provisioning volume for claim "changxue/llm-models"
+22s         Normal    SuccessfulCreate        replicaset/web-75cb658985              Created pod: web-75cb658985-blzp7
+22s         Normal    ScalingReplicaSet       deployment/llm-service                 Scaled up replica set llm-service-5bd77c5db from 0 to 1
+21s         Normal    ScalingReplicaSet       deployment/web                         Scaled down replica set web-75cb658985 from 1 to 0
+21s         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled down replica set nlp-service-6b69899896 from 1 to 0
+21s         Normal    SuccessfulDelete        replicaset/web-75cb658985              Deleted pod: web-75cb658985-blzp7
+21s         Normal    ExternalProvisioning    persistentvolumeclaim/llm-models       Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+20s         Normal    ScalingReplicaSet       deployment/nlp-service                 Scaled up replica set nlp-service-7c6666fbd6 from 0 to 1
+20s         Normal    Pulling                 pod/web-75cb658985-blzp7               Pulling image "changxue/web:dev"
+20s         Normal    Pulled                  pod/nlp-service-6b69899896-nlpt9       Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+20s         Normal    SuccessfulDelete        replicaset/nlp-service-6b69899896      Deleted pod: nlp-service-6b69899896-nlpt9
+20s         Normal    Started                 pod/nlp-service-6b69899896-nlpt9       Container started
+20s         Normal    Created                 pod/nlp-service-6b69899896-nlpt9       Container created
+20s         Normal    SuccessfulCreate        replicaset/nlp-service-7c6666fbd6      Created pod: nlp-service-7c6666fbd6-mkc54
+20s         Normal    Killing                 pod/nlp-service-6b69899896-nlpt9       Stopping container nlp-service
+19s         Normal    Pulled                  pod/nlp-service-7c6666fbd6-mkc54       Container image "changxue/nlp-service:dev" already present on machine and can be accessed by the pod
+18s         Normal    Created                 pod/nlp-service-7c6666fbd6-mkc54       Container created
+18s         Normal    Started                 pod/nlp-service-7c6666fbd6-mkc54       Container started
+18s         Warning   Failed                  pod/web-75cb658985-blzp7               Error: ErrImagePull
+18s         Warning   Failed                  pod/web-75cb658985-blzp7               Failed to pull image "changxue/web:dev": failed to pull and unpack image "docker.io/changxue/web:dev": failed to resolve reference "docker.io/changxue/web:dev": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed
+17s         Normal    ProvisioningSucceeded   persistentvolumeclaim/llm-models       Successfully provisioned volume pvc-b64ef6fa-5924-47af-b414-29a1aa35f818
+15s         Warning   Unhealthy               pod/nlp-service-6d544bcd9d-2dhlp       Readiness probe failed: HTTP probe failed with statuscode: 503
+2s          Warning   Unhealthy               pod/nlp-service-7c6666fbd6-mkc54       Startup probe failed: Get "http://10.244.2.18:8000/healthz": dial tcp 10.244.2.18:8000: connect: connection refused

@@ -1,0 +1,2 @@
+﻿# Bukti OOMKilled nlp-service pada S1 (limit memori 256Mi); diambil 2026-12-20T01:20:18
+nlp-service-69bffb6979-twfvf restartCount= 6 lastState.reason= OOMKilled exitCode= 137 qos= Burstable limits= {'cpu': '250m', 'memory': '256Mi'}

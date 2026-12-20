@@ -5,5 +5,8 @@ scrape_configs:
   - job_name: api
     metrics_path: /metrics
     static_configs: [{ targets: ["api:5000"] }]
-  # TODO: nlp-service dan llm-service (menunggu endpoint metrik dari Fajar)
+  - job_name: nlp-service
+    metrics_path: /metrics
+    static_configs: [{ targets: ["nlp-service:8000"] }]
+  # llm-service (Ollama) tidak punya /metrics bawaan; ukur lewat metrik nlp-service (nlp_model_duration_seconds, nlp_llm_tokens_per_second).
   # Di Kubernetes ganti static_configs dengan kubernetes_sd_configs (pod label app=api), dikoordinasikan dengan Aldi.

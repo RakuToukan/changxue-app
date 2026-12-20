@@ -1,0 +1,7 @@
+# nlp-service-7c6666fbd6-mkc54
+cpu.max: 50000 100000
+cpu.weight: 35
+memory.max: 536870912
+memory.high: max
+memory.min: 0
+pid1: uvicorn

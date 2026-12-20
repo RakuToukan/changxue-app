@@ -1,0 +1,5 @@
+# Uji H3: llm-service dengan limit memori 1 GiB (2 CPU), 20 Des 2026
+oom_killed=true exit=0
+model gagal dimuat: llama-server 'llm server error', POST /api/generate -> HTTP 500 setelah 27,18 s
+time=2026-12-19T19:20:34.511Z level=WARN source=sched.go:704 msg="Load failed" model=/models/blobs/sha256-85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9 error="llama-server process h
+[GIN] 2026/12/19 - 19:20:34 | 500 |   27.18s |       127.0.0.1 | POST     "/api/generate"

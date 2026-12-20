@@ -1,0 +1,7 @@
+# nlp-service-6d544bcd9d-2dhlp
+cpu.max: 25000 100000
+cpu.weight: 17
+memory.max: 436207616
+memory.high: max
+memory.min: 0
+pid1: uvicorn

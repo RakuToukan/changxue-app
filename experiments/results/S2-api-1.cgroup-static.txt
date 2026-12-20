@@ -1,0 +1,7 @@
+# api-69f6b88896-289rc
+cpu.max: 100000 100000
+cpu.weight: 35
+memory.max: 536870912
+memory.high: max
+memory.min: 0
+pid1: tini

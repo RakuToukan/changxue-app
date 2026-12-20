@@ -1,0 +1,6 @@
+# Skrip shell dan Dockerfile harus berakhiran LF agar jalan di Linux/kontainer (autocrlf=true di Windows mengubahnya jadi CRLF).
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf

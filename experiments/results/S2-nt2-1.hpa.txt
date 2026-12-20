@@ -1,0 +1,2 @@
+NAME          REFERENCE                TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+nlp-service   Deployment/nlp-service   cpu: 4%/70%   1         4         1          10m

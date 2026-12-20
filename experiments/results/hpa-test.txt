@@ -1,0 +1,19 @@
+mulai 2026-12-20T02:49:45; 8 thread, 180 detik, 71423 permintaan analyze (210 baris tiap permintaan)
+
+--- kubectl get hpa -w ---
+nlp-service   Deployment/nlp-service   cpu: 1%/70%   1     4     1     46m
+nlp-service   Deployment/nlp-service   cpu: 1%/70%   1     4     1     46m
+nlp-service   Deployment/nlp-service   cpu: 34%/70%   1     4     1     46m
+nlp-service   Deployment/nlp-service   cpu: 200%/70%   1     4     1     46m
+nlp-service   Deployment/nlp-service   cpu: 200%/70%   1     4     3     46m
+nlp-service   Deployment/nlp-service   cpu: 99%/70%    1     4     3     47m
+nlp-service   Deployment/nlp-service   cpu: 67%/70%    1     4     3     47m
+nlp-service   Deployment/nlp-service   cpu: 67%/70%    1     4     3     48m
+nlp-service   Deployment/nlp-service   cpu: 67%/70%    1     4     3     48m
+nlp-service   Deployment/nlp-service   cpu: 67%/70%    1     4     3     49m
+nlp-service   Deployment/nlp-service   cpu: 67%/70%    1     4     3     49m
+
+--- pod nlp-service sesudah beban ---
+nlp-service-799c7b4669-bpvqx   1/1   Running   0     44m
+nlp-service-799c7b4669-l2w26   1/1   Running   0     2m48s
+nlp-service-799c7b4669-wdbdx   1/1   Running   0     2m48s

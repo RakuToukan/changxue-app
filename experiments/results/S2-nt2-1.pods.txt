@@ -1,0 +1,5 @@
+NAME                           READY   STATUS    RESTARTS   AGE     IP            NODE               NOMINATED NODE   READINESS GATES
+api-69f6b88896-289rc           1/1     Running   0          27m     10.244.2.9    changxue-worker2   <none>           <none>
+mongodb-0                      1/1     Running   0          65m     10.244.1.9    changxue-worker    <none>           <none>
+nlp-service-799c7b4669-bpvqx   1/1     Running   0          4m48s   10.244.1.21   changxue-worker    <none>           <none>
+redis-0                        1/1     Running   0          65m     10.244.1.10   changxue-worker    <none>           <none>

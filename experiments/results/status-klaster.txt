@@ -1,0 +1,26 @@
+# kubectl get pods,svc,deploy,hpa -n changxue (2026-12-20T02:53:19+07:00)
+NAME                               READY   STATUS    RESTARTS   AGE
+pod/api-6f6c4d4dc5-vjfrp           1/1     Running   0          8m18s
+pod/mongodb-0                      1/1     Running   0          104m
+pod/nlp-service-799c7b4669-bpvqx   1/1     Running   0          44m
+pod/nlp-service-799c7b4669-l2w26   1/1     Running   0          3m2s
+pod/nlp-service-799c7b4669-wdbdx   1/1     Running   0          3m2s
+pod/redis-0                        1/1     Running   0          104m
+
+NAME                  TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)     AGE
+service/api           ClusterIP   10.96.91.248   <none>        5000/TCP    109m
+service/mongodb       ClusterIP   None           <none>        27017/TCP   109m
+service/nlp-service   ClusterIP   10.96.128.25   <none>        8000/TCP    109m
+service/redis         ClusterIP   None           <none>        6379/TCP    109m
+service/web           ClusterIP   10.96.98.236   <none>        8080/TCP    109m
+
+NAME                          READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/api           1/1     1            1           109m
+deployment.apps/nlp-service   3/3     3            3           109m
+deployment.apps/web           0/0     0            0           109m
+
+NAME                                              REFERENCE                TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/nlp-service   Deployment/nlp-service   cpu: 31%/70%   1         4         3          49m
+
+# catatan: llm-service dijalankan sebagai kontainer Docker (llm-service-ext) di jaringan kind
+llm-service-ext changxue/llm-service:dev Up 44 minutes

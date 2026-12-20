@@ -1,0 +1,7 @@
+# local
+cpu.max: 200000 100000
+cpu.weight: 100
+memory.max: 4294967296
+memory.high: max
+memory.min: 0
+pid1: ollama

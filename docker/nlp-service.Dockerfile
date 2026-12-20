@@ -8,6 +8,8 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels .
 FROM python:3.12-slim
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="changxue-nlp-service" org.opencontainers.image.version="$VERSION"
+# LightGBM memuat libgomp.so.1 (OpenMP); image slim tidak menyertakannya.
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --from=build /wheels /wheels
 RUN pip install --no-cache-dir /wheels/*.whl uvicorn && rm -rf /wheels

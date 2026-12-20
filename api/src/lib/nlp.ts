@@ -38,3 +38,5 @@ async function post<T>(path: string, body: unknown, timeoutMs: number): Promise<
 
 export const analyze = (lines: string[]) => post<AnalyzeResult>('/v1/analyze', { lines }, config.analyzeTimeoutMs);
 export const translate = (lines: string[]) => post<TranslateResult>('/v1/translate', { lines }, config.translateTimeoutMs);
+/** Satu baris tanpa arti kata: keluaran LLM jauh lebih pendek, dipakai terjemahan interaktif dan load test. */
+export const translateLine = (line: string) => post<{ translation: string }>('/v1/translate/line', { line }, config.translateTimeoutMs);

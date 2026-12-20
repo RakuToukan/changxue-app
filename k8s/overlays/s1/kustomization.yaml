@@ -1,4 +1,4 @@
-# S1 kecil: llm 1 CPU / 3 GiB, nlp 250m / 256 MiB, tanpa HPA (H1, H3)
+# S1 kecil: llm 1 CPU / 3 GiB; nlp 250m / 416 MiB (hasil profiling), tanpa HPA (H1, H3)
 # requests/limits = nilai awal; ganti dengan hasil profiling Rakha (lihat docs/analisis-os.md).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -17,8 +17,8 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/resources
         value:
-          requests: { cpu: "100m", memory: 128Mi }
-          limits: { cpu: "250m", memory: 256Mi }
+          requests: { cpu: "100m", memory: 320Mi }
+          limits: { cpu: "250m", memory: 416Mi }
   - target: { kind: HorizontalPodAutoscaler, name: nlp-service }
     patch: |-
       $patch: delete

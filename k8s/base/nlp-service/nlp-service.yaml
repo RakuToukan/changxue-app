@@ -30,13 +30,16 @@ spec:
           imagePullPolicy: IfNotPresent
           ports: [{ name: http, containerPort: 8000 }]
           envFrom: [{ configMapRef: { name: nlp-service-config } }]
-          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 3, failureThreshold: 40 }
-          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, failureThreshold: 3 }
-          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5, failureThreshold: 3 }
-          # Nilai S1; overlay s2/s3 menggantinya. HPA butuh requests.cpu.
+          # timeoutSeconds 5 (bawaan 1): dengan limit CPU 250m, /healthz melewati 1 detik saat layanan sibuk dan liveness
+          # membunuh Pod (diamati 20 Des 2026: restart dengan kode 137 saat terjemahan berjalan).
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 3, timeoutSeconds: 5, failureThreshold: 40 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, timeoutSeconds: 5, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 3 }
+          # CPU: nilai S1. Memori dari profiling (docker run, 20 Des 2026): puncak 341 MiB saat startup, ±310 MiB tenang;
+          # nilai awal 256Mi terbukti OOMKilled (experiments/results/S1-oom-nlp-service.txt). request ≈ pemakaian tenang, limit ≈ puncak + 20%.
           resources:
-            requests: { cpu: 100m, memory: 128Mi }
-            limits: { cpu: 250m, memory: 256Mi }
+            requests: { cpu: 100m, memory: 320Mi }
+            limits: { cpu: 250m, memory: 416Mi }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
       volumes: [{ name: tmp, emptyDir: {} }]

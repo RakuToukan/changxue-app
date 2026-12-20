@@ -154,7 +154,9 @@ export async function stopWorker(timeoutMs: number): Promise<{ clean: boolean }>
   const closed = w.close().then(() => true);
   const timer = new Promise<boolean>((r) => setTimeout(() => r(false), timeoutMs).unref());
   const clean = await Promise.race([closed, timer]);
-  if (!clean) await w.close(true).catch(() => undefined);
+  // Jangan di-await: close() kedua mengembalikan promise close() pertama, yang baru selesai setelah job aktif selesai
+  // (bisa menit) sehingga shutdown menggantung sampai SIGKILL. Job yang ditinggalkan diambil Pod lain saat lock kedaluwarsa.
+  if (!clean) void w.close(true).catch(() => undefined);
   return { clean };
 }
 

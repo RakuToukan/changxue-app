@@ -14,3 +14,4 @@ model/data/flores200
 model/results/*.json
 mlflow.db
 mlartifacts
+!experiments/results/summary-kind.json

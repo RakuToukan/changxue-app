@@ -1,0 +1,25 @@
+02:44:49 Pod api awal: api-6f6c4d4dc5-l8hs9
+02:44:49 import diterima: job=6b26deb11f5f07c6a37b92e2
+02:44:49 job status=queued attempts=1
+02:44:50 job status=fetching attempts=1
+02:44:52 job status=translating attempts=1
+02:45:00 MENGHAPUS Pod api (kubectl delete pod) saat tahap translating berjalan
+02:45:27 Pod lama hilang setelah 26.5 detik sejak perintah delete
+02:45:27 Pod pengganti Ready: api-6f6c4d4dc5-vjfrp (+26.8 detik)
+02:45:27 job status=translating attempts=1 error=None
+02:46:03 job status=fetching attempts=1 error=None
+02:46:06 job status=translating attempts=1 error=None
+02:49:25 job status=done attempts=1 error=None
+02:49:25 job akhir: {'id': '6b26deb11f5f07c6a37b92e2', 'song_id': '6b26deb11f5f07c6a37b92e1', 'kind': 'import', 'status': 'done', 'error_code': None, 'error_message': None, 'attempts': 1, 'stage_timings': {'fetching': 4741, 'analyzing': 220, 'translating': 198764}, 'created_at': '2026-12-19T19:44:49.815Z', 'finished_at': '2026-12-19T19:49:24.540Z'}
+
+--- log Pod api lama (kubectl logs -f) ---
+{"level":"info","msg":"listening","ts":"2026-12-19T19:44:34.436Z","port":5000,"concurrency":2}
+{"level":"info","msg":"import accepted","ts":"2026-12-19T19:44:49.821Z","job_id":"6b26deb11f5f07c6a37b92e2","route":"/songs/import"}
+{"level":"info","msg":"request","ts":"2026-12-19T19:44:49.821Z","route":"/songs/import","method":"POST","status":202,"ms":26}
+{"level":"info","msg":"request","ts":"2026-12-19T19:44:49.829Z","route":"/jobs/:id","method":"GET","status":200,"ms":3}
+{"level":"info","msg":"request","ts":"2026-12-19T19:44:50.835Z","route":"/jobs/:id","method":"GET","status":200,"ms":2}
+{"level":"info","msg":"request","ts":"2026-12-19T19:44:51.839Z","route":"/jobs/:id","method":"GET","status":200,"ms":2}
+{"level":"info","msg":"request","ts":"2026-12-19T19:44:52.845Z","route":"/jobs/:id","method":"GET","status":200,"ms":2}
+{"level":"info","msg":"shutdown start","ts":"2026-12-19T19:45:01.087Z","signal":"SIGTERM"}
+{"level":"info","msg":"worker timeout, active jobs abandoned (lock expires, pod lain mengambil)","ts":"2026-12-19T19:45:26.090Z","ms":25002}
+{"level":"info","msg":"shutdown done","ts":"2026-12-19T19:45:26.097Z","ms":25010}
