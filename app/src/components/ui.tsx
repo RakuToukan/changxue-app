@@ -75,11 +75,17 @@ export function ErrorBox({ message }: { message: string }) {
   );
 }
 
+/** Kembali satu layar; bila tidak ada riwayat (halaman dibuka langsung lewat URL atau di-reload), pulang ke daftar lagu. */
+export function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
 /** Baris judul layar dengan tombol kembali 44px. */
 export function ScreenHeader({ title, onClose, closeIcon = 'chevron-back' }: { title?: string; onClose?: () => void; closeIcon?: keyof typeof Ionicons.glyphMap }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -8 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={onClose ?? (() => router.back())} hitSlop={4} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? colors.muted : 'transparent' })}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Kembali" onPress={onClose ?? goBack} hitSlop={4} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? colors.muted : 'transparent' })}>
         <Ionicons name={closeIcon} size={24} color={colors.text} />
       </Pressable>
       {title ? <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{title}</Text> : null}

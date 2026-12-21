@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { clipRange } from '../lib/audio';
 import { ObjectId } from 'mongodb';
 import { getDB, oid } from '../lib/db';
 import { fail, ok } from '../lib/http';
@@ -50,7 +51,9 @@ async function view(cards: any[]) {
       meaning_id: tok?.meaning_id ?? null,
       hsk_level: tok?.hsk_level ?? null,
       line_text: line?.text ?? '',
+      line_tokens: (line?.tokens ?? []).map((t: any) => ({ hanzi: t.hanzi, pinyin: t.pinyin ?? '' })),
       line_translation: line?.translation_id ?? null,
+      audio: s?.audio?.status === 'ready' && line ? { url: `/songs/${String(c.song_id)}/audio`, ...clipRange(s.lines, c.line_index), offset: s.audio_offset ?? 0 } : null,
       song_id: String(c.song_id),
       song_title: s?.title ?? '',
       repetitions: c.repetitions,

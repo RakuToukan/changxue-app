@@ -3,7 +3,7 @@ import { api } from './client';
 export type Category = 'mudah' | 'sedang' | 'sulit';
 export type SongStatus = 'processing' | 'ready' | 'failed';
 export type Token = { hanzi: string; pinyin: string; hsk_level: number | null; meaning_id: string | null };
-export type Line = { index: number; time: number; text: string; translation_id: string | null; translation_failed: boolean; tokens: Token[] };
+export type Line = { index: number; time: number; end: number; text: string; translation_id: string | null; translation_failed: boolean; tokens: Token[] };
 
 export type Song = {
   id: string;
@@ -15,6 +15,9 @@ export type Song = {
   song_level: number | null;
   category: Category | null;
   level_distribution: Record<string, number> | null;
+  has_audio: boolean;
+  audio_status: 'ready' | 'failed' | null;
+  audio_offset: number;
 };
 export type SongDetail = Song & { lines: Line[]; translation_failed_lines: number };
 
@@ -34,6 +37,15 @@ export const songsApi = {
   },
   async retranslate(id: string): Promise<{ job_id: string }> {
     return (await api.post(`/songs/${id}/retranslate`)).data.data;
+  },
+  async fetchAudio(id: string): Promise<{ job_id: string }> {
+    return (await api.post(`/songs/${id}/audio`)).data.data;
+  },
+  async setAudioOffset(id: string, audio_offset: number): Promise<void> {
+    await api.patch(`/songs/${id}`, { audio_offset });
+  },
+  async remove(id: string): Promise<void> {
+    await api.delete(`/songs/${id}`);
   },
   async job(id: string): Promise<Job> {
     return (await api.get(`/jobs/${id}`)).data.data;

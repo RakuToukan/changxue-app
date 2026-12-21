@@ -24,5 +24,8 @@ export const config = {
   /** true = request tanpa token dipetakan ke satu pengguna bersama "guest" (app tanpa login). */
   guestMode: process.env.GUEST_MODE !== 'false',
   ytDlpBin: process.env.YTDLP_BIN ?? 'yt-dlp',
+  /** Unduhan audio YouTube per lagu: batas waktu dan ukuran berkas. */
+  audioTimeoutMs: Number(process.env.AUDIO_TIMEOUT_MS ?? 120000),
+  audioMaxMb: Number(process.env.AUDIO_MAX_MB ?? 30),
   lrclibUrl: (process.env.LRCLIB_URL ?? 'https://lrclib.net').replace(/\/$/, ''),
 };

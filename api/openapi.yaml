@@ -55,6 +55,7 @@ components:
       properties:
         index: { type: integer }
         time: { type: number, description: Detik dari awal lagu, example: 12.5 }
+        end: { type: number, description: 'Akhir klip audio baris ini: awal baris berikutnya, maksimal 15 detik dari awal', example: 17.8 }
         text: { type: string, example: 月亮代表我的心 }
         translation_id: { type: string, nullable: true, description: Terjemahan Indonesia; null bila gagal }
         translation_failed: { type: boolean }
@@ -76,6 +77,9 @@ components:
           description: Jumlah kata per level HSK
           additionalProperties: { type: integer }
           example: { '1': 12, '2': 8, '3': 5, '4': 3, '5': 0, '6': 0 }
+        has_audio: { type: boolean, description: Audio YouTube sudah diunduh dan bisa diputar }
+        audio_status: { type: string, enum: [ready, failed], nullable: true }
+        audio_offset: { type: number, description: 'Pergeseran klip audio dalam detik (negatif = lebih awal); ditambahkan ke time dan end', example: 0.5 }
         created_at: { type: string, format: date-time }
     SongDetail:
       allOf:
@@ -94,7 +98,7 @@ components:
       properties:
         id: { type: string }
         song_id: { type: string }
-        kind: { type: string, enum: [import, retranslate] }
+        kind: { type: string, enum: [import, retranslate, audio] }
         status: { type: string, enum: [queued, fetching, analyzing, translating, done, failed] }
         error_code:
           type: string
@@ -139,7 +143,20 @@ components:
         meaning_id: { type: string, nullable: true }
         hsk_level: { type: integer, nullable: true }
         line_text: { type: string }
+        line_tokens:
+          type: array
+          description: Token baris lirik (hanzi dan pinyin) untuk menampilkan pinyin di atas baris
+          items: { type: object, properties: { hanzi: { type: string }, pinyin: { type: string } } }
         line_translation: { type: string, nullable: true }
+        audio:
+          type: object
+          nullable: true
+          description: Klip audio satu baris lirik; null bila audio lagu belum tersedia
+          properties:
+            url: { type: string, description: 'Path relatif ke GET /songs/{id}/audio' }
+            start: { type: number }
+            end: { type: number }
+            offset: { type: number, description: Pergeseran klip lagu ini dalam detik; tambahkan ke start dan end }
         song_id: { type: string }
         song_title: { type: string }
         repetitions: { type: integer }
@@ -212,6 +229,59 @@ paths:
           description: OK
           content: { application/json: { schema: { type: object, properties: { status: { type: string }, data: { $ref: '#/components/schemas/SongDetail' } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Lagu]
+      summary: Atur pergeseran (offset) klip audio satu lagu
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audio_offset]
+              properties:
+                audio_offset: { type: number, minimum: -15, maximum: 15, example: 0.5 }
+      responses:
+        '200': { description: Tersimpan }
+        '400':
+          description: audio_offset tidak valid
+          content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Lagu]
+      summary: Hapus lagu beserta job, kartu belajar, dan keanggotaannya di deck
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Dihapus }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Lagu sedang diproses
+          content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
+  /songs/{id}/audio:
+    get:
+      tags: [Lagu]
+      summary: Audio lagu (diunduh dari YouTube saat impor); mendukung header Range
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: Seluruh berkas audio
+          content:
+            audio/mp4: { schema: { type: string, format: binary } }
+        '206': { description: Sebagian berkas sesuai Range }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Lagu]
+      summary: Unduh (ulang) audio satu lagu lewat job baru
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '202':
+          description: Diterima
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/JobAccepted' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Lagu belum selesai diimpor
+          content: { application/json: { schema: { $ref: '#/components/schemas/Fail' } } }
   /songs/{id}/retranslate:
     post:
       tags: [Lagu]

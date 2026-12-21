@@ -21,7 +21,9 @@ services:
     environment:
       LLM_MODEL: ${LLM_MODEL:?isi di docker/.env}
       NUM_THREAD: ${NUM_THREAD:-}
-    command: ["sh", "-c", "pull-model.sh && exec ollama serve"]
+    # entrypoint, bukan command: image ollama/ollama punya ENTRYPOINT ["/bin/ollama"], jadi `command` hanya jadi argumen
+    # untuk ollama dan gagal dengan `unknown command "sh"`. (Di k8s, `command` memang menimpa ENTRYPOINT.)
+    entrypoint: ["sh", "-c", "pull-model.sh && exec ollama serve"]
     restart: unless-stopped
     volumes: ["llm-models:/models"]
     healthcheck: { test: ["CMD-SHELL", "ollama list | grep -q changxue"], interval: 10s, retries: 60, start_period: 60s }
@@ -31,6 +33,8 @@ services:
     environment:
       OLLAMA_URL: http://llm-service:11434
       OLLAMA_MODEL: changxue
+    # Hanya untuk laptop sendiri: Swagger di http://127.0.0.1:8000/docs. api memakai alamat internal nlp-service:8000.
+    ports: ["127.0.0.1:8000:8000"]
     depends_on: { llm-service: { condition: service_healthy } }
     restart: unless-stopped
     # GET /healthz di port 8000. Image slim tidak punya curl, jadi pakai python.

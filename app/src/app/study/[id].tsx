@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/api/client';
 import { studyApi, type Rating, type StudyCard } from '@/api/study';
-import { Button, ErrorBox, Loading, ScreenHeader } from '@/components/ui';
+import { ClipButton, OffsetStepper, shifted } from '@/components/ClipButton';
+import { songsApi } from '@/api/songs';
+import { playClip } from '@/lib/clip';
+import { Button, ErrorBox, Loading, ScreenHeader, goBack } from '@/components/ui';
 import { colors, fonts, hskColor } from '@/theme/colors';
 
 const RATINGS: { r: Rating; label: string; variant: 'danger' | 'ghost' | 'primary' }[] = [
@@ -24,6 +27,8 @@ export default function Study() {
   const [done, setDone] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Offset audio per lagu; nilai awal dari server, diubah lokal lalu disimpan agar kartu berikutnya ikut.
+  const [offsets, setOffsets] = useState<Record<string, number>>({});
 
   const start = useQuery({
     queryKey: ['study-start', id, kind],
@@ -66,12 +71,13 @@ export default function Study() {
               <View style={{ width: `${total ? (done / total) * 100 : 0}%`, height: '100%', backgroundColor: colors.primary }} />
             </View>
             <Text style={{ color: colors.textMuted, fontVariant: ['tabular-nums'] }}>Kartu {done + 1} dari {total}</Text>
+            <View style={{ flex: 1, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={revealed ? `${card.hanzi}, ${card.pinyin}, ${card.meaning_id ?? ''}` : `${card.hanzi}. Ketuk untuk melihat jawaban`}
               onPress={() => setRevealed(true)}
               disabled={revealed}
-              style={{ flex: 1, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 14 }}
+              style={{ flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 14 }}
             >
               {card.hsk_level ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -85,11 +91,37 @@ export default function Study() {
                   <Text style={{ fontSize: 26, color: colors.primary }}>{card.pinyin}</Text>
                   <Text style={{ fontSize: 22, fontWeight: '600', color: colors.text, textAlign: 'center' }}>{card.meaning_id ?? 'Arti belum tersedia'}</Text>
                   <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: colors.border, marginVertical: 4 }} />
-                  <Text style={{ fontSize: 18, color: colors.text, textAlign: 'center', fontFamily: fonts.hanzi }}>{card.line_text}</Text>
+                  {card.line_tokens?.length ? (
+                    <View accessible accessibilityLabel={`${card.line_text}. ${card.line_tokens.map((t) => t.pinyin).filter(Boolean).join(' ')}`} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8, rowGap: 4 }}>
+                      {card.line_tokens.map((t, i) => (
+                        <View key={i} style={{ alignItems: 'center' }}>
+                          <Text style={{ fontSize: 12, color: colors.textMuted }}>{t.pinyin || ' '}</Text>
+                          <Text style={{ fontSize: 20, fontFamily: fonts.hanzi, color: t.hanzi === card.hanzi ? colors.primary : colors.text, fontWeight: t.hanzi === card.hanzi ? '700' : '400' }}>{t.hanzi}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : <Text style={{ fontSize: 18, color: colors.text, textAlign: 'center', fontFamily: fonts.hanzi }}>{card.line_text}</Text>}
                   {card.line_translation ? <Text style={{ color: colors.textMuted, textAlign: 'center' }}>{card.line_translation}</Text> : null}
                 </View>
               ) : <Text style={{ color: colors.textMuted }}>Ketuk untuk melihat jawaban</Text>}
             </Pressable>
+            {revealed && card.audio ? (
+              // Di luar Pressable kartu: tombol di dalam tombol tidak valid di HTML.
+              <View style={{ alignItems: 'center', paddingBottom: 16 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+                  <ClipButton id={`card-${card.card_id}`} clip={shifted(card.audio, offsets[card.song_id] ?? card.audio.offset)} label="Putar klip" />
+                  <OffsetStepper
+                    value={offsets[card.song_id] ?? card.audio.offset}
+                    onChange={(n) => {
+                      setOffsets((o) => ({ ...o, [card.song_id]: n }));
+                      void songsApi.setAudioOffset(card.song_id, n).catch(() => setError('Offset audio gagal disimpan.'));
+                      void playClip(`card-${card.card_id}`, shifted(card.audio!, n));
+                    }}
+                  />
+                </View>
+              </View>
+            ) : null}
+            </View>
             {revealed ? (
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {RATINGS.map(({ r, label, variant }) => <Button key={r} title={label} variant={variant} disabled={busy} onPress={() => void rate(r)} style={{ flex: 1, paddingHorizontal: 4 }} />)}
@@ -103,7 +135,7 @@ export default function Study() {
             <Text style={{ color: colors.textMuted, textAlign: 'center' }}>{done ? 'Kartu yang kamu nilai akan muncul lagi sesuai jadwal SM-2.' : 'Semua kartu lagu ini sudah dijadwalkan. Kembali lagi nanti.'}</Text>
             <View style={{ alignSelf: 'stretch', gap: 8 }}>
               {done ? <Button title="Lanjut kartu berikutnya" variant="ghost" onPress={() => void more()} /> : null}
-              <Button title="Selesai" onPress={() => router.back()} />
+              <Button title="Selesai" onPress={goBack} />
             </View>
           </View>
         ) : null}

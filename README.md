@@ -16,6 +16,8 @@ Belajar Mandarin dari lagu YouTube: tempel tautan → lirik LRCLIB → pinyin + 
 | `experiments/` | Skrip k6, pengumpul cgroup, analisis, `results/` |
 | `docs/` | `demo.md` (urutan demo), `analisis-os.md`, `image-sizes.md` |
 
+Hanya ingin membuka aplikasinya: [docs/jalankan-app.md](docs/jalankan-app.md). Panduan lengkap langkah demi langkah dengan pemeriksaan di tiap tahap: [docs/panduan-menjalankan.md](docs/panduan-menjalankan.md).
+
 ## Port dan alamat
 
 | Layanan | Alamat | Dijalankan oleh |
@@ -211,11 +213,13 @@ Skrip k6 ada di `experiments/k6/` (`translate-guest.js` untuk mode tamu, `mixed.
 | Liveness | `GET /healthz` |
 | Readiness | `GET /readyz` (503 bila Mongo/Redis mati atau saat shutdown) |
 | Scrape | `GET /metrics` |
-| Env | `MONGO_URI`, `REDIS_URL`, `NLP_URL`, `JWT_SECRET`, `WORKER_CONCURRENCY` (2), `SHUTDOWN_TIMEOUT_MS` (25000), `GUEST_MODE` (true), `OTP_DEV_ECHO`, `YTDLP_BIN`, `LRCLIB_URL` |
+| Env | `MONGO_URI`, `REDIS_URL`, `NLP_URL`, `JWT_SECRET`, `WORKER_CONCURRENCY` (2), `SHUTDOWN_TIMEOUT_MS` (25000), `AUDIO_TIMEOUT_MS` (120000), `AUDIO_MAX_MB` (30), `GUEST_MODE` (true), `OTP_DEV_ECHO`, `YTDLP_BIN`, `LRCLIB_URL` |
 | Sinyal | SIGTERM → `/readyz` 503 → tutup listener → tunggu job aktif ≤ 25 detik → tutup koneksi → exit 0. Set `terminationGracePeriodSeconds: 30` |
 | Container | user `node`, `tini` sebagai PID 1, `yt-dlp` terpasang |
 
 Metrik: `http_request_duration_seconds{method,route,status}`, `http_requests_total`, `http_request_errors_total`, `import_queue_length{state}`, `job_stage_duration_seconds{stage}`, `jobs_finished_total{result}`, ditambah metrik default proses Node. `nlp-service` menambah `nlp_model_duration_seconds`, `nlp_llm_parse_failures_total`, `nlp_ollama_timeouts_total`, `nlp_llm_tokens_per_second`.
+
+Audio klip: saat impor, `api` mengunduh audio YouTube dengan `yt-dlp` (format m4a, tanpa ffmpeg) paralel dengan analisis dan terjemahan, lalu menyimpannya di GridFS (koleksi `audio.*`) agar semua replika melihat berkas yang sama. Kegagalan unduh tidak menggagalkan impor; lagu tetap `ready` tanpa audio, dan menu titik tiga di aplikasi menawarkan "Unduh audio" (job `audio`). `GET /songs/:id/audio` mendukung header Range; tiap baris lirik punya awal dan akhir klip (`time` sampai `end`, maksimal 15 detik). Endpoint audio dipakai langsung oleh pemutar aplikasi, jadi hanya jalan dalam `GUEST_MODE` atau dengan klien yang mengirim header Authorization.
 
 Job aktif yang terputus SIGKILL tidak hilang: lock BullMQ kedaluwarsa dan Pod lain mengambilnya (`maxStalledCount: 3`).
 

@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/api/client';
 import { songsApi, type Line, type SongDetail } from '@/api/songs';
+import { ClipButton, OffsetStepper, shifted } from '@/components/ClipButton';
 import { Badge, Button, ErrorBox, Loading, ScreenHeader } from '@/components/ui';
 import { colors, fonts, hskColor } from '@/theme/colors';
 
@@ -29,7 +31,7 @@ function Distribution({ dist }: { dist: Record<string, number> }) {
   );
 }
 
-function LyricLine({ line }: { line: Line }) {
+function LyricLine({ line, clip, songId }: { line: Line; clip: { url: string; start: number; end: number } | null; songId: string }) {
   return (
     <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 14, gap: 8, borderWidth: 1, borderColor: colors.border }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 6 }}>
@@ -47,6 +49,7 @@ function LyricLine({ line }: { line: Line }) {
           <Text style={{ color: colors.danger }}>Terjemahan belum tersedia</Text>
         </View>
       ) : <Text style={{ color: colors.text, lineHeight: 21 }}>{line.translation_id}</Text>}
+      {clip ? <View style={{ alignSelf: 'flex-start' }}><ClipButton compact id={`${songId}-${line.index}`} clip={clip} /></View> : null}
     </View>
   );
 }
@@ -69,6 +72,8 @@ export default function SongDetailScreen() {
   });
 
   const s: SongDetail | undefined = q.data;
+  const [offset, setOffset] = useState(0);
+  useEffect(() => { if (s) setOffset(s.audio_offset ?? 0); }, [s?.id, s?.audio_offset]);
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
@@ -92,7 +97,13 @@ export default function SongDetailScreen() {
                   </View>
                 ) : null}
                 <Text accessibilityRole="header" style={{ fontWeight: '700', color: colors.text, marginTop: 4 }}>Lirik</Text>
-                {s.lines.map((l) => <LyricLine key={l.index} line={l} />)}
+                {s.has_audio ? (
+                  <View style={{ gap: 4 }}>
+                    <Text style={{ color: colors.textMuted }}>Klip audio terlalu cepat atau lambat? Geser untuk semua baris lagu ini.</Text>
+                    <OffsetStepper value={offset} onChange={(n) => { setOffset(n); void songsApi.setAudioOffset(s.id, n).catch(() => undefined); }} />
+                  </View>
+                ) : null}
+                {s.lines.map((l) => <LyricLine key={l.index} line={l} songId={s.id} clip={s.has_audio ? shifted({ url: `/songs/${s.id}/audio`, start: l.time, end: l.end }, offset) : null} />)}
               </>
             ) : null}
           </>

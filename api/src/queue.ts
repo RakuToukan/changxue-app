@@ -7,10 +7,11 @@ import { log } from './lib/log';
 import { jobStageDuration, jobsFinished, setQueueCounts } from './lib/metrics';
 import { fetchLyrics, fetchMeta, LyricsNotFound } from './lib/lyrics';
 import * as nlp from './lib/nlp';
+import { deleteAudioFile, downloadAudio, type AudioInfo } from './lib/audio';
 
 export const QUEUE = 'song-import';
 
-export type ImportPayload = { jobId: string; songId: string; youtubeId: string; kind: 'import' | 'retranslate' };
+export type ImportPayload = { jobId: string; songId: string; youtubeId: string; kind: 'import' | 'retranslate' | 'audio' };
 type Stage = 'fetching' | 'analyzing' | 'translating';
 
 export const queue = new Queue<ImportPayload>(QUEUE, {
@@ -53,13 +54,49 @@ async function translateAll(lines: string[]) {
   return { translations, meanings };
 }
 
+/** Unduh audio dan catat hasilnya di dokumen lagu. Tidak pernah melempar: kegagalan audio tidak boleh menggagalkan impor. */
+async function fetchAudio(jobId: string, songId: string, youtubeId: string): Promise<AudioInfo> {
+  const t0 = performance.now();
+  let info: AudioInfo;
+  try {
+    info = await downloadAudio(youtubeId, songId);
+  } catch (e: any) {
+    info = { status: 'failed', error: String(e?.stderr ?? e?.message ?? e).split('\n').filter(Boolean).pop()?.slice(0, 300) };
+    log.warn('audio failed', { job_id: jobId, msg2: info.error });
+  }
+  const ms = Math.round(performance.now() - t0);
+  jobStageDuration.observe({ stage: 'audio' }, ms / 1000);
+  await jobs().updateOne({ _id: new ObjectId(jobId) }, { $inc: { 'stage_timings.audio': ms } });
+  const sid = new ObjectId(songId);
+  // Unduhan ulang yang gagal tidak boleh menimpa audio lama yang masih baik.
+  const filter = info.status === 'ready' ? { _id: sid } : { _id: sid, 'audio.status': { $ne: 'ready' } };
+  const prev = await songs().findOneAndUpdate(filter, { $set: { audio: info } }, { returnDocument: 'before', projection: { audio: 1 } });
+  if (info.status === 'ready') {
+    if (!prev) await deleteAudioFile(info.file_id); // lagu dihapus saat unduhan berjalan
+    else if (prev.audio?.file_id && String(prev.audio.file_id) !== String(info.file_id)) await deleteAudioFile(prev.audio.file_id);
+  }
+  return info;
+}
+
 async function process_(job: Job<ImportPayload>) {
   const { jobId, songId, kind } = job.data;
   const sid = new ObjectId(songId);
   const jlog = { job_id: jobId };
   await jobs().updateOne({ _id: new ObjectId(jobId) }, { $set: { attempts: job.attemptsMade + 1 } });
 
+  if (kind === 'audio') {
+    await jobs().updateOne({ _id: new ObjectId(jobId) }, { $set: { status: 'fetching' } });
+    const info = await fetchAudio(jobId, songId, job.data.youtubeId);
+    await jobs().updateOne(
+      { _id: new ObjectId(jobId) },
+      { $set: info.status === 'ready' ? { status: 'done', error_code: null, finished_at: new Date() } : { status: 'failed', error_code: 'AUDIO_FAILED', error_message: info.error ?? 'Unduh audio gagal', finished_at: new Date() } },
+    );
+    jobsFinished.inc({ result: info.status === 'ready' ? 'done' : 'failed' });
+    return;
+  }
+
   let lrc: { time: number; text: string }[];
+  let audioP: Promise<AudioInfo> | null = null;
   if (kind === 'import') {
     lrc = await timed(jobId, 'fetching', async () => {
       const meta = await fetchMeta(job.data.youtubeId);
@@ -67,6 +104,10 @@ async function process_(job: Job<ImportPayload>) {
       await songs().updateOne({ _id: sid }, { $set: { title: meta.title, artist: meta.artist, duration: meta.duration, thumbnail: meta.thumbnail ?? null } });
       return lines;
     });
+
+    // Audio diunduh paralel dengan analisis dan terjemahan; hasilnya ditunggu di akhir.
+    audioP = fetchAudio(jobId, songId, job.data.youtubeId);
+    audioP.catch(() => undefined);
 
     const analysis = await timed(jobId, 'analyzing', () => nlp.analyze(lrc.map((l) => l.text)));
     await songs().updateOne(
@@ -94,6 +135,7 @@ async function process_(job: Job<ImportPayload>) {
     tokens: l.tokens.map((t: any) => ({ ...t, meaning_id: meanings[t.hanzi] ?? t.meaning_id ?? null })),
   }));
   await songs().updateOne({ _id: sid }, { $set: { lines, status: 'ready', translation_failed_lines: failedLines } });
+  if (audioP) await audioP;
   await jobs().updateOne({ _id: new ObjectId(jobId) }, { $set: { status: 'done', error_code: null, finished_at: new Date() } });
   jobsFinished.inc({ result: 'done' });
   log.info('job done', { ...jlog, ms: await totalMs(jobId) });
