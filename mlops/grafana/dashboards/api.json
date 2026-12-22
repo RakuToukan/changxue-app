@@ -31,7 +31,7 @@
    },
    "targets": [
     {
-     "expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))",
+     "expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket{job=\"api\"}[1m])))",
      "legendFormat": "{{route}}",
      "refId": "A"
     }
@@ -59,7 +59,7 @@
    },
    "targets": [
     {
-     "expr": "histogram_quantile(0.99, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))",
+     "expr": "histogram_quantile(0.99, sum by (le, route) (rate(http_request_duration_seconds_bucket{job=\"api\"}[1m])))",
      "legendFormat": "{{route}}",
      "refId": "A"
     }
@@ -87,7 +87,7 @@
    },
    "targets": [
     {
-     "expr": "sum by (route,status) (rate(http_requests_total[1m]))",
+     "expr": "sum by (route,status) (rate(http_requests_total{job=\"api\"}[1m]))",
      "legendFormat": "{{route}} {{status}}",
      "refId": "A"
     }
@@ -115,7 +115,7 @@
    },
    "targets": [
     {
-     "expr": "sum by (route) (rate(http_request_errors_total[1m]))",
+     "expr": "sum by (route) (rate(http_request_errors_total{job=\"api\"}[1m]))",
      "legendFormat": "{{route}}",
      "refId": "A"
     }
@@ -143,7 +143,7 @@
    },
    "targets": [
     {
-     "expr": "import_queue_length",
+     "expr": "max by (state) (import_queue_length{job=\"api\"})",
      "legendFormat": "{{state}}",
      "refId": "A"
     }
@@ -199,8 +199,8 @@
    },
    "targets": [
     {
-     "expr": "rate(process_cpu_seconds_total[1m])",
-     "legendFormat": "cpu cores",
+     "expr": "sum(rate(process_cpu_seconds_total{job=\"api\"}[1m]))",
+     "legendFormat": "cpu cores (semua pod)",
      "refId": "A"
     }
    ]
@@ -227,8 +227,8 @@
    },
    "targets": [
     {
-     "expr": "process_resident_memory_bytes",
-     "legendFormat": "rss",
+     "expr": "sum(process_resident_memory_bytes{job=\"api\"})",
+     "legendFormat": "rss (semua pod)",
      "refId": "A"
     }
    ]

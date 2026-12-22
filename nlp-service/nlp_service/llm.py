@@ -1,7 +1,10 @@
-"""Klien Ollama untuk terjemahan. Keluaran dipaksa JSON lewat parameter `format` (JSON schema)."""
+"""Klien LLM untuk terjemahan: Ollama lokal (keluaran dipaksa JSON schema lewat `format`) atau Groq (API OpenAI-compatible,
+mode JSON). Dipilih lewat env LLM_PROVIDER."""
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 import time
 from pathlib import Path
 
@@ -62,7 +65,27 @@ def parse_output(raw: str, n_lines: int) -> tuple[list[str], dict[str, str]]:
         raise ValueError(str(e)) from e
 
 
-class OllamaTranslator:
+class _Translator:
+    """Validasi dan satu kali coba ulang dipakai bersama; subkelas hanya mengisi `_chat` dan `ready`."""
+
+    async def _chat(self, lines: list[str], words: list[str], with_meanings: bool) -> str:
+        raise NotImplementedError
+
+    async def translate(self, lines: list[str], words: list[str], with_meanings: bool = True) -> tuple[list[str], dict[str, str]]:
+        """Satu kali coba ulang jika JSON tidak valid (PRD). Timeout/jaringan tidak di-retry di sini: api yang retry job.
+        `with_meanings=False` (mode satu baris): hanya terjemahan, keluaran jauh lebih pendek."""
+        last = ""
+        for attempt in (1, 2):
+            raw = await self._chat(lines, words, with_meanings)
+            try:
+                return parse_output(raw, len(lines))
+            except ValueError as e:
+                LLM_PARSE_FAILURES.inc()
+                last = str(e)
+        raise LlmError(f"keluaran LLM tidak valid setelah 2 percobaan: {last}", "LLM_BAD_OUTPUT")
+
+
+class OllamaTranslator(_Translator):
     def __init__(self, client: httpx.AsyncClient, model: str, prompt: dict, timeout: float, num_thread: int | None) -> None:
         self.client, self.model, self.prompt, self.timeout, self.num_thread = client, model, prompt, timeout, num_thread
 
@@ -94,19 +117,6 @@ class OllamaTranslator:
             LLM_TOKENS_PER_SECOND.set(j["eval_count"] / (j["eval_duration"] / 1e9))
         return j.get("message", {}).get("content", "")
 
-    async def translate(self, lines: list[str], words: list[str], with_meanings: bool = True) -> tuple[list[str], dict[str, str]]:
-        """Satu kali coba ulang jika JSON tidak valid (PRD). Timeout/jaringan tidak di-retry di sini: api yang retry job.
-        `with_meanings=False` (mode satu baris): hanya terjemahan, keluaran jauh lebih pendek."""
-        last = ""
-        for attempt in (1, 2):
-            raw = await self._chat(lines, words, with_meanings)
-            try:
-                return parse_output(raw, len(lines))
-            except ValueError as e:
-                LLM_PARSE_FAILURES.inc()
-                last = str(e)
-        raise LlmError(f"keluaran LLM tidak valid setelah 2 percobaan: {last}", "LLM_BAD_OUTPUT")
-
     async def ready(self) -> bool:
         try:
             r = await self.client.get("/api/tags", timeout=2.0)
@@ -114,3 +124,92 @@ class OllamaTranslator:
                                                 for m in r.json().get("models", []))
         except (httpx.HTTPError, ValueError):
             return False
+
+
+def _duration_s(v: str | None) -> float | None:
+    """'30.48s', '2m3.5s', '450ms', '5h2m24s' atau angka detik (retry-after) → detik."""
+    if not v:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        pass
+    parts = re.findall(r"([\d.]+)(ms|h|m|s)", v)
+    if not parts:
+        return None
+    unit = {"h": 3600, "m": 60, "s": 1, "ms": 0.001}
+    return sum(float(n) * unit[u] for n, u in parts)
+
+
+class GroqTranslator(_Translator):
+    """Groq lewat API OpenAI-compatible. Mode JSON (`json_object`) tidak memeriksa schema, jadi bentuk keluaran
+    disebutkan di pesan system dan tetap divalidasi ketat oleh parse_output."""
+
+    def __init__(self, client: httpx.AsyncClient, api_key: str, model: str, prompt: dict, timeout: float) -> None:
+        self.client, self.api_key, self.model, self.prompt, self.timeout = client, api_key, model, prompt, timeout
+        self._ready_at = 0.0  # cache hasil cek kunci agar probe 10 detik tidak menghabiskan kuota Groq
+        self.sleep = asyncio.sleep  # diganti di tes
+        self.max_rate_waits = 3
+
+    def _headers(self) -> dict:
+        return {"Authorization": f"Bearer {self.api_key}"}
+
+    async def _chat(self, lines: list[str], words: list[str], with_meanings: bool) -> str:
+        msgs = build_messages(self.prompt, lines, words, with_meanings)
+        msgs[0] = {"role": "system", "content": msgs[0]["content"]
+                   + "\n\nBalas hanya dengan satu objek JSON yang memenuhi JSON schema ini:\n"
+                   + json.dumps(schema(len(lines), with_meanings), ensure_ascii=False)}
+        body = {
+            "model": self.model, "messages": msgs, "temperature": 0,
+            "max_tokens": token_budget(len(lines), len(words) if with_meanings else 0),
+            "response_format": {"type": "json_object"},
+        }
+        start = time.perf_counter()
+        for wait_no in range(self.max_rate_waits + 1):
+            LLM_REQUESTS.inc()
+            t0 = time.perf_counter()
+            remaining = self.timeout - (t0 - start)
+            try:
+                r = await self.client.post("/chat/completions", json=body, headers=self._headers(), timeout=max(remaining, 1.0))
+            except httpx.TimeoutException as e:
+                LLM_TIMEOUTS.inc()
+                raise LlmError(f"groq timeout {self.timeout}s", "LLM_TIMEOUT") from e
+            except httpx.HTTPError as e:
+                raise LlmError(f"groq tidak terjangkau: {e.__class__.__name__}", "LLM_UNREACHABLE") from e
+            finally:
+                MODEL_DURATION.labels(model="groq").observe(time.perf_counter() - t0)
+            if r.status_code != 429:
+                break
+            # Rate limit. Kuota harian (RPD) habis: menunggu tidak berguna, jadi job langsung gagal dengan pesan jelas.
+            # Batas per menit (TPM/RPM): tunggu sesuai retry-after Groq lalu coba lagi, selama masih di dalam timeout,
+            # agar api tidak menghabiskan 3 percobaan job dalam beberapa detik (backoff 2 dtk jauh di bawah reset 30 dtk).
+            if "per day" in r.text:
+                raise LlmError("kuota harian Groq habis untuk model ini; coba lagi setelah reset (lihat x-ratelimit-reset-requests) "
+                               f"atau ganti GROQ_MODEL: {r.text[:300]}", "LLM_RATE_LIMIT", transient=False)
+            wait = _duration_s(r.headers.get("retry-after")) or _duration_s(r.headers.get("x-ratelimit-reset-tokens")) or 5.0
+            wait = min(wait + 0.5, 60.0)
+            if wait_no == self.max_rate_waits or (time.perf_counter() - start) + wait >= self.timeout - 5:
+                raise LlmError(f"groq 429 (rate limit per menit, tunggu {wait:.0f} dtk): {r.text[:300]}", "LLM_5XX", transient=True)
+            await self.sleep(wait)
+        if r.status_code != 200:
+            # 5xx sementara (api me-retry job); 401/403/404 = kunci salah atau model tidak tersedia, tidak di-retry.
+            transient = r.status_code >= 500
+            raise LlmError(f"groq {r.status_code}: {r.text[:300]}", "LLM_5XX" if transient else "LLM_BAD_REQUEST", transient=transient)
+        j = r.json()
+        dur = time.perf_counter() - t0
+        if (n := j.get("usage", {}).get("completion_tokens")) and dur > 0:
+            LLM_TOKENS_PER_SECOND.set(n / dur)
+        return (j.get("choices") or [{}])[0].get("message", {}).get("content", "")
+
+    async def ready(self) -> bool:
+        if not self.api_key:
+            return False
+        if time.monotonic() - self._ready_at < 60:
+            return True
+        try:
+            r = await self.client.get("/models", headers=self._headers(), timeout=5.0)
+        except httpx.HTTPError:
+            return False
+        if r.status_code == 200:
+            self._ready_at = time.monotonic()
+        return r.status_code == 200

@@ -15,4 +15,8 @@ kubectl -n changxue create secret generic api-secret \
   --from-literal=JWT_SECRET="$JWT_SECRET" \
   --from-literal=MONGO_URI="mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/changxue?authSource=admin" \
   --dry-run=client -o yaml | kubectl apply -f -
-echo "secret mongodb-secret dan api-secret siap di namespace changxue"
+# Grafana: GRAFANA_ADMIN_PASSWORD di docker/.env (opsional, bawaan admin seperti di mlops/docker-compose.yml)
+kubectl -n changxue create secret generic grafana-secret \
+  --from-literal=GF_SECURITY_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-admin}" \
+  --dry-run=client -o yaml | kubectl apply -f -
+echo "secret mongodb-secret, api-secret, grafana-secret siap di namespace changxue"

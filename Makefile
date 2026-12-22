@@ -16,12 +16,12 @@ METRICS_SERVER_URL ?= https://github.com/kubernetes-sigs/metrics-server/releases
 YTDLP_VERSION      ?= latest
 OLLAMA_VERSION     ?= latest
 
-.PHONY: cluster cluster-down build load secrets deploy undeploy wait status compose-up compose-down sizes cgroup-check lint
+.PHONY: cluster cluster-down build load secrets deploy undeploy wait status monitoring groq-key compose-up compose-down sizes cgroup-check lint
 
 ## cgroup v2? (harus cgroup2fs agar data eksperimen Rakha sah). Gagal bila bukan cgroup v2.
 cgroup-check:
-	@t=$$(docker run --rm alpine stat -fc %T /sys/fs/cgroup); echo "cgroup: $$t"; \
-	  [ "$$t" = "cgroup2fs" ] || { echo "ERROR: bukan cgroup v2 (Docker Desktop/WSL2 perlu diperbarui)" >&2; exit 1; }
+	@t=$$(MSYS2_ARG_CONV_EXCL='*' MSYS_NO_PATHCONV=1 docker run --rm alpine stat -fc %t /sys/fs/cgroup); echo "cgroup magic: $$t (63677270 = cgroup2fs)"; \
+	  [ "$$t" = "63677270" ] || { echo "ERROR: bukan cgroup v2 (Docker Desktop/WSL2 perlu diperbarui)" >&2; exit 1; }
 
 ## Cluster kind 3 node + ingress-nginx + metrics-server
 cluster: cgroup-check
@@ -45,8 +45,11 @@ build:
 	docker build -f docker/llm-service.Dockerfile --build-arg VERSION=$(TAG) --build-arg OLLAMA_VERSION=$(OLLAMA_VERSION) -t changxue/llm-service:$(TAG) .
 
 ## Masukkan image lokal ke node kind (tanpa registry)
+# llm-service hanya ke node tempat ia dipin (nodeSelector di k8s/base/llm-service).
+LLM_NODE  ?= $(CLUSTER)-worker
 load:
-	for s in $(SERVICES); do kind load docker-image changxue/$$s:$(TAG) --name $(CLUSTER); done
+	for s in $(filter-out llm-service,$(SERVICES)); do kind load docker-image changxue/$$s:$(TAG) --name $(CLUSTER); done
+	$(if $(filter llm-service,$(SERVICES)),kind load docker-image changxue/llm-service:$(TAG) --name $(CLUSTER) --nodes $(LLM_NODE))
 
 secrets:
 	./k8s/create-secrets.sh docker/.env
@@ -60,11 +63,22 @@ deploy: secrets
 wait:
 	kubectl -n $(NS) rollout status statefulset/mongodb --timeout=300s
 	kubectl -n $(NS) rollout status statefulset/redis --timeout=300s
-	kubectl -n $(NS) rollout status deploy/llm-service --timeout=900s
+	@# overlay demo (Groq) tidak memasang llm-service
+	if kubectl -n $(NS) get deploy/llm-service >/dev/null 2>&1; then kubectl -n $(NS) rollout status deploy/llm-service --timeout=900s; fi
 	kubectl -n $(NS) rollout status deploy/nlp-service --timeout=300s
 	kubectl -n $(NS) rollout status deploy/api --timeout=300s
 	kubectl -n $(NS) rollout status deploy/web --timeout=300s
 	kubectl -n $(NS) get pods,hpa
+
+## Kunci Groq untuk overlay demo: diminta tersembunyi di terminal, tidak perlu docker/.env
+groq-key:
+	powershell -NoProfile -ExecutionPolicy Bypass -File k8s/set-groq-key.ps1
+
+## Prometheus + Grafana saja (overlay demo sudah menyertakannya). Grafana: http://localhost/grafana/
+monitoring: secrets
+	kubectl apply -k k8s/monitoring
+	kubectl -n $(NS) rollout status deploy/prometheus --timeout=180s
+	kubectl -n $(NS) rollout status deploy/grafana --timeout=180s
 
 undeploy:
 	kubectl delete -k k8s/overlays/$(OVERLAY) --ignore-not-found

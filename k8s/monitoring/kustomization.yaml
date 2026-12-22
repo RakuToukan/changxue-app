@@ -1,0 +1,19 @@
+# Monitoring terpisah dari base agar overlay eksperimen (s1, s2, s3-*) tidak ikut menanggung beban Prometheus/Grafana.
+# Dipakai overlay demo, atau sendiri: make monitoring. Secret grafana-secret dibuat oleh make secrets.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: changxue
+resources:
+  - monitoring.yaml
+configMapGenerator:
+  - name: prometheus-config
+    files: [prometheus.yml, alerts.yml]
+  - name: grafana-datasources
+    files: [prometheus.yml=grafana/datasources.yml]
+  - name: grafana-dashboard-provider
+    files: [grafana/dashboards.yml]
+  - name: grafana-dashboards
+    files: [dashboards/api.json, dashboards/nlp.json]
+labels:
+  - pairs: { app.kubernetes.io/part-of: changxue }
+    includeSelectors: false

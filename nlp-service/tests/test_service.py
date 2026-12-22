@@ -204,3 +204,87 @@ def test_traditional_is_converted_to_simplified():
         t = c.post("/v1/analyze", json={"lines": ["我想你"]}).json()["lines"][0]["tokens"]
         t2 = c.post("/v1/analyze", json={"lines": ["我想你"]}).json()["lines"][0]["tokens"]
     assert t == t2
+
+
+async def test_groq_client_sends_auth_json_mode_and_parses():
+    import httpx
+    from nlp_service.llm import GroqTranslator
+
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        content = '{"translations":["Halo"],"meanings":{"你好":"halo"}}'
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}], "usage": {"completion_tokens": 9}})
+
+    async with httpx.AsyncClient(base_url="http://g", transport=httpx.MockTransport(handler)) as c:
+        out = await GroqTranslator(c, "k123", "m", {"system": "S", "examples": []}, 5).translate(["你好"], ["你好"])
+    assert out == (["Halo"], {"你好": "halo"})
+    req = seen[0]
+    body = req.read().decode()
+    assert req.url.path == "/chat/completions" and req.headers["authorization"] == "Bearer k123"
+    assert '"json_object"' in body and "JSON schema" in body
+
+
+async def test_groq_rate_limit_is_transient_and_bad_key_is_not():
+    import httpx
+    from nlp_service.llm import GroqTranslator
+
+    for status, transient in ((429, True), (401, False)):
+        handler = lambda req, s=status: httpx.Response(s, json={"error": "x"})  # noqa: E731
+        async with httpx.AsyncClient(base_url="http://g", transport=httpx.MockTransport(handler)) as c:
+            with pytest.raises(LlmError) as e:
+                await GroqTranslator(c, "k", "m", {"system": "S", "examples": []}, 5).translate(["你好"], [])
+        assert e.value.transient is transient
+
+
+async def test_groq_ready_needs_key_and_caches():
+    import httpx
+    from nlp_service.llm import GroqTranslator
+
+    calls = []
+    handler = lambda req: calls.append(req) or httpx.Response(200, json={"data": []})  # noqa: E731
+    async with httpx.AsyncClient(base_url="http://g", transport=httpx.MockTransport(handler)) as c:
+        assert await GroqTranslator(c, "", "m", {}, 5).ready() is False
+        tr = GroqTranslator(c, "k", "m", {}, 5)
+        assert await tr.ready() and await tr.ready()
+    assert len(calls) == 1
+
+
+async def test_groq_waits_retry_after_on_minute_rate_limit():
+    import httpx
+    from nlp_service.llm import GroqTranslator
+
+    replies = iter([
+        httpx.Response(429, headers={"retry-after": "7"}, json={"error": {"message": "Rate limit reached ... tokens per minute (TPM)"}}),
+        httpx.Response(200, json={"choices": [{"message": {"content": '{"translations":["Halo"]}'}}]}),
+    ])
+    slept = []
+
+    async def fake_sleep(s):
+        slept.append(s)
+
+    async with httpx.AsyncClient(base_url="http://g", transport=httpx.MockTransport(lambda req: next(replies))) as c:
+        tr = GroqTranslator(c, "k", "m", {"system": "S", "examples": []}, 60)
+        tr.sleep = fake_sleep
+        assert await tr.translate(["你好"], [], with_meanings=False) == (["Halo"], {})
+    assert slept == [7.5]
+
+
+async def test_groq_daily_quota_fails_fast_without_waiting():
+    import httpx
+    from nlp_service.llm import GroqTranslator
+
+    handler = lambda req: httpx.Response(429, json={"error": {"message": "Rate limit reached ... requests per day (RPD)"}})  # noqa: E731
+    async with httpx.AsyncClient(base_url="http://g", transport=httpx.MockTransport(handler)) as c:
+        tr = GroqTranslator(c, "k", "m", {"system": "S", "examples": []}, 60)
+        tr.sleep = None  # tidak boleh dipanggil
+        with pytest.raises(LlmError) as e:
+            await tr.translate(["你好"], [])
+    assert e.value.code == "LLM_RATE_LIMIT" and e.value.transient is False
+
+
+def test_duration_parser():
+    from nlp_service.llm import _duration_s
+    assert _duration_s("30.48s") == 30.48 and _duration_s("2m3s") == 123 and _duration_s("450ms") == 0.45
+    assert _duration_s("7") == 7 and _duration_s(None) is None and _duration_s("5h2m24s") == 18144

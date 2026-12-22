@@ -31,6 +31,8 @@ spec:
     metadata: { labels: { app.kubernetes.io/name: llm-service, app.kubernetes.io/component: llm } }
     spec:
       terminationGracePeriodSeconds: 30
+      # Dipin ke satu worker: image hanya di-load ke node ini (make load) dan PV local-path terikat ke satu node.
+      nodeSelector: { kubernetes.io/hostname: changxue-worker }
       securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
       initContainers:
         - name: pull-model

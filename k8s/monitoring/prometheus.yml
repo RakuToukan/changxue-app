@@ -1,0 +1,23 @@
+# Versi Kubernetes dari mlops/prometheus/prometheus.yml: target ditemukan lewat Endpoints, jadi setiap replika HPA ikut di-scrape.
+global:
+  scrape_interval: 5s      # sama dengan interval collect.sh agar bisa disilang-cek
+rule_files: [/etc/prometheus/alerts.yml]
+scrape_configs:
+  - job_name: changxue
+    metrics_path: /metrics
+    kubernetes_sd_configs:
+      - role: endpoints
+        namespaces: { names: [changxue] }
+    relabel_configs:
+      # Hanya Service api dan nlp-service, port bernama http.
+      # llm-service (Ollama) tidak punya /metrics; ukur lewat metrik nlp-service.
+      - source_labels: [__meta_kubernetes_service_name]
+        regex: api|nlp-service
+        action: keep
+      - source_labels: [__meta_kubernetes_endpoint_port_name]
+        regex: http
+        action: keep
+      - source_labels: [__meta_kubernetes_service_name]
+        target_label: job
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod

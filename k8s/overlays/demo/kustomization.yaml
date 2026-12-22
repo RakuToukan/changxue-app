@@ -1,16 +1,58 @@
-# Demo uji langsung: resource S2 dengan KEDUA HPA aktif (nlp 1-4 pada CPU 70%, llm 1-2 pada CPU 75%).
+# Demo uji langsung: terjemahan lewat Groq (bukan Ollama lokal), jadi llm-service tidak dipasang dan RAM laptop lega.
+# Kunci Groq disimpan di Secret groq-secret: buat dengan `make groq-key` (diminta di terminal, tidak perlu docker/.env).
+# HPA nlp-service 1-4 pada CPU 70%. Overlay eksperimen (s1, s2, s3-*) tetap memakai llm-service/Ollama.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+  - ../../monitoring   # Prometheus + Grafana: http://localhost/grafana/ dan /prometheus/
 patches:
-  - target: { kind: Deployment, name: llm-service }
-    patch: |-
-      - op: replace
-        path: /spec/template/spec/containers/0/resources
-        value:
-          requests: { cpu: "1", memory: 3Gi }
-          limits: { cpu: "2", memory: 4Gi }
+  # Buang llm-service dari overlay ini.
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: llm-service }
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: llm-service }
+  - patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata: { name: llm-service }
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata: { name: llm-models }
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: llm-service-config }
+  # nlp-service: provider Groq. GROQ_MODEL bisa diganti di sini (daftar model: console.groq.com/docs/models).
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: nlp-service-config }
+      data:
+        LLM_PROVIDER: groq
+        GROQ_MODEL: qwen/qwen3.8-27b
+        # Groq gratis: 8000 token/menit dan 100 permintaan/hari per model. Saat 429 per menit, nlp-service menunggu
+        # retry-after (sekitar 30 dtk) lalu mencoba lagi; timeout dinaikkan agar penantian itu muat.
+        TRANSLATE_TIMEOUT: "100"
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: api-config }
+      data:
+        # Harus lebih besar dari TRANSLATE_TIMEOUT nlp-service.
+        TRANSLATE_TIMEOUT_MS: "120000"
+        # Satu job sekaligus: dua impor paralel berebut kuota token per menit Groq yang sama.
+        WORKER_CONCURRENCY: "1"
   - target: { kind: Deployment, name: nlp-service }
     patch: |-
       - op: replace
@@ -18,3 +60,9 @@ patches:
         value:
           requests: { cpu: "250m", memory: 320Mi }
           limits: { cpu: "500m", memory: 512Mi }
+      # optional: Pod tetap jalan tanpa kunci; /readyz 503 sampai groq-secret dibuat.
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value:
+          - name: GROQ_API_KEY
+            valueFrom: { secretKeyRef: { name: groq-secret, key: GROQ_API_KEY, optional: true } }

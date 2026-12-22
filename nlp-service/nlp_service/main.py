@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from .config import get_settings
 from .hsk_model import HskClassifier, load_predictor
-from .llm import MODEL_LABEL as LLM_LABEL, LlmError, OllamaTranslator, load_prompt
+from .llm import MODEL_LABEL as LLM_LABEL, GroqTranslator, LlmError, OllamaTranslator, load_prompt
 from .metrics import MODEL_DURATION
 from .resources import Resources
 from .segment import segment_line, to_pinyin
@@ -74,9 +74,15 @@ def build_app(state: dict | None = None) -> FastAPI:
             app.state.res = res
             app.state.clf = HskClassifier(res, load_predictor(s.data_dir / "hsk_lgbm.txt", s.mlflow_uri, s.hsk_alias, s.hsk_registry_name),
                                           s.low_confidence)
-            client = httpx.AsyncClient(base_url=s.ollama_url)
+            if s.llm_provider == "groq":
+                client = httpx.AsyncClient(base_url=s.groq_url)
+                app.state.llm = GroqTranslator(client, s.groq_api_key, s.groq_model, load_prompt(s.prompt_path), s.translate_timeout)
+                if not s.groq_api_key:
+                    log.warning("LLM_PROVIDER=groq tetapi GROQ_API_KEY kosong: /readyz akan 503")
+            else:
+                client = httpx.AsyncClient(base_url=s.ollama_url)
+                app.state.llm = OllamaTranslator(client, s.ollama_model, load_prompt(s.prompt_path), s.translate_timeout, s.num_thread)
             app.state.http = client
-            app.state.llm = OllamaTranslator(client, s.ollama_model, load_prompt(s.prompt_path), s.translate_timeout, s.num_thread)
             app.state.max_lines = s.max_lines
         log.info("startup selesai %.2fs; hsk_ready=%s", time.perf_counter() - t0, app.state.clf.ready)
         yield

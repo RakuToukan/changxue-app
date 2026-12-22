@@ -1,6 +1,8 @@
 # Panduan menjalankan ChàngXué
 
-Panduan langkah demi langkah untuk menjalankan semua bagian: MongoDB, Redis, MLflow, model, LLM, `nlp-service`, `api`, frontend, lalu monitoring dan Kubernetes. Setiap langkah punya pemeriksaan agar kesalahan ketahuan sebelum lanjut. Ringkasan repo ada di [README.md](../README.md).
+Panduan langkah demi langkah untuk menjalankan semua bagian: MongoDB, Redis, MLflow, model level kata, kunci Groq, `nlp-service`, `api`, frontend, lalu monitoring dan Kubernetes. Setiap langkah punya pemeriksaan agar kesalahan ketahuan sebelum lanjut. Ringkasan repo ada di [README.md](../README.md).
+
+Terjemahan memakai API Groq sejak 21 Desember 2026; Ollama (`llm-service`) hanya dipakai untuk mengulang eksperimen sumber daya (lihat README).
 
 Semua perintah ditulis untuk PowerShell dan dijalankan dari root repo (`changxue-app/`) kecuali ada `cd`. Buka satu terminal baru untuk setiap proses yang berjalan terus (ditandai **[terminal sendiri]**).
 
@@ -9,7 +11,7 @@ Semua perintah ditulis untuk PowerShell dan dijalankan dari root repo (`changxue
 | Jalur | Cocok untuk | Waktu siap |
 | --- | --- | --- |
 | A. Lokal (bagian 2 sampai 8) | Mengembangkan, mencoba aplikasi, melatih model | 15 sampai 30 menit pertama kali |
-| B. Docker Compose (bagian 9) | Menjalankan semua layanan dengan satu perintah | 10 sampai 20 menit (unduh image dan model) |
+| B. Docker Compose (bagian 9) | Menjalankan semua layanan dengan satu perintah | 10 sampai 20 menit (unduh image) |
 | C. Kubernetes kind (bagian 11) | Demo dosen dan eksperimen sumber daya | 30 menit atau lebih |
 
 Jalur A dan B memakai port yang sama (5000, 8000, 5001, 27017, 6379), jadi jangan jalankan keduanya bersamaan.
@@ -21,7 +23,8 @@ Jalur A dan B memakai port yang sama (5000, 8000, 5001, 27017, 6379), jadi janga
 | Node.js | 22 | `node -v` |
 | Python | 3.11 atau lebih baru | `python --version` |
 | Docker Desktop | cgroup v2 (WSL2) | `docker version` (bagian Server harus muncul) |
-| Ollama | 0.40 atau lebih baru | `ollama --version` |
+| Kunci API Groq | dari https://console.groq.com/keys | lihat bagian 5 |
+| Ollama (opsional) | 0.40 atau lebih baru, hanya untuk mengulang eksperimen | `ollama --version` |
 | yt-dlp | terbaru, ada di `PATH` | `yt-dlp --version` |
 | kind, kubectl, make, k6 | hanya jalur C dan eksperimen | `kind version`, `kubectl version --client`, `make -v`, `k6 version` |
 
@@ -29,7 +32,7 @@ Bila `yt-dlp` belum ada: `pip install yt-dlp`. Bila lokasinya tidak di `PATH`, s
 
 Docker Desktop harus sudah menyala. Bila muncul error pipe `dockerDesktopLinuxEngine`, buka aplikasi Docker Desktop dan tunggu sampai statusnya Running.
 
-Memori: jalankan model LLM butuh sekitar 3 sampai 4 GB RAM. Bila memakai WSL2, atur `memory=8GB` di `C:\Users\<nama>\.wslconfig` lalu `wsl --shutdown`.
+Memori: klaster kind 3 node dengan Prometheus dan Grafana muat di VM WSL2 8 GB bila Ollama tidak ikut dijalankan. Ollama menambah 3 sampai 4 GB; pada 8 GB control plane kind menjadi tidak stabil. Atur batas di `C:\Users\<nama>\.wslconfig` (`memory=`) lalu `wsl --shutdown`.
 
 ## 2. MongoDB dan Redis
 
@@ -89,48 +92,42 @@ Fungsi tiap langkah:
 
 Pemeriksaan: `train_hsk.py` mencetak akurasi (sekitar 60% untuk 6 kelas) dan muncul run baru `train_hsk` di eksperimen `changxue-nlp` pada http://127.0.0.1:5001. Berkas `nlp-service/data/hsk_lgbm.txt` harus ada.
 
-Uji unit tanpa Ollama dan tanpa data asli:
+Uji unit tanpa LLM dan tanpa data asli:
 
 ```powershell
 pytest nlp-service/tests model/tests
 ```
 
-## 5. LLM untuk terjemahan (Ollama)
+## 5. Kunci Groq untuk terjemahan
+
+Buat kunci di https://console.groq.com/keys. Kunci tidak perlu ditulis ke berkas: isi variabel lingkungan di terminal yang akan menjalankan `nlp-service` (ketikan tidak tampil, hilang saat terminal ditutup):
 
 ```powershell
-ollama pull qwen3:4b-instruct-2507-q4_K_M
+$env:GROQ_API_KEY = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'GROQ API key')).Password
 ```
 
-Unduhan sekitar 2,5 GB. Bila Ollama berjalan sebagai aplikasi di baki sistem, tidak perlu menjalankan apa pun lagi. Bila tidak, **[terminal sendiri]**:
+Pemeriksaan (menampilkan model yang boleh dipakai kunci ini; `qwen/qwen3.8-27b` harus ada, kalau tidak pilih model lain dan set `$env:GROQ_MODEL`):
 
 ```powershell
-ollama serve
+(Invoke-RestMethod https://api.groq.com/openai/v1/models -Headers @{Authorization = "Bearer $env:GROQ_API_KEY"}).data.id
 ```
 
-Pemeriksaan:
+Galat 401 berarti kunci salah. Jangan menempel kunci ke chat, issue, atau commit.
 
-```powershell
-ollama list
-curl.exe http://127.0.0.1:11434/api/tags
-```
-
-Model `qwen3:4b-instruct-2507-q4_K_M` harus tercantum. Permintaan pertama lambat (30 sampai 80 detik) karena model dimuat ke memori; setelah itu cepat.
-
-Evaluasi terjemahan (opsional, 20 baris untuk uji cepat, 200 baris untuk angka resmi; hasil masuk MLflow):
-
-```powershell
-python model/eval_translate.py --model qwen3:4b-instruct-2507-q4_K_M --mode line
-```
+Mengulang eksperimen dengan Ollama (opsional): `ollama pull qwen3:4b-instruct-2507-q4_K_M`, `ollama serve`, lalu jalankan `nlp-service` dengan `$env:LLM_PROVIDER = "ollama"`. Evaluasi terjemahan Ollama: `python model/eval_translate.py --model qwen3:4b-instruct-2507-q4_K_M --mode line` (skrip ini belum mendukung Groq).
 
 ## 6. nlp-service
 
 **[terminal sendiri]**
 
+Di terminal yang sudah berisi `$env:GROQ_API_KEY` (bagian 5):
+
 ```powershell
+$env:LLM_PROVIDER = "groq"
 python -m uvicorn nlp_service.main:app --host 127.0.0.1 --port 8000
 ```
 
-Variabel opsional (isi sebelum perintah di atas): `$env:OLLAMA_URL` (bawaan `http://127.0.0.1:11434`), `$env:OLLAMA_MODEL`, `$env:MLFLOW_TRACKING_URI` dan `$env:HSK_MODEL_ALIAS` bila model level kata diambil dari MLflow Model Registry dan bukan dari berkas lokal.
+Variabel opsional (isi sebelum perintah di atas): `$env:GROQ_MODEL` (bawaan `qwen/qwen3.8-27b`), `$env:TRANSLATE_TIMEOUT` (60), `$env:MLFLOW_TRACKING_URI` dan `$env:HSK_MODEL_ALIAS` bila model level kata diambil dari MLflow Model Registry dan bukan dari berkas lokal.
 
 Pemeriksaan:
 
@@ -139,7 +136,7 @@ curl.exe http://127.0.0.1:8000/healthz
 curl.exe http://127.0.0.1:8000/readyz
 ```
 
-`/readyz` harus 200. Bila 503: `hsk_lgbm.txt` belum ada (ulangi bagian 4) atau Ollama belum menjawab (bagian 5).
+`/readyz` harus 200 dengan `{"hsk_model":true,"llm_service":true}`. Bila 503: `hsk_model: false` berarti `hsk_lgbm.txt` belum ada atau berakhiran CRLF (ulangi bagian 4); `llm_service: false` berarti kunci Groq kosong atau ditolak (bagian 5).
 
 Setelah mengubah kode atau memasang paket baru, hentikan dengan Ctrl+C lalu jalankan ulang. Bila port 8000 masih dipegang proses lama, tutup proses itu dulu.
 
@@ -194,10 +191,9 @@ Peringatan keamanan: `GUEST_MODE` bernilai true secara bawaan, sehingga siapa pu
 | Terminal | Perintah | Tanda siap |
 | --- | --- | --- |
 | 1 | `mlflow server ...` | halaman MLflow tampil |
-| 2 | `ollama serve` (bila perlu) | `ollama list` menampilkan model |
-| 3 | `uvicorn ...` | `/readyz` 200 |
-| 4 | `npm run dev` di `api/` | `/readyz` 200 |
-| 5 | `npx expo start --web` di `app/` | halaman di :8081 |
+| 2 | `$env:GROQ_API_KEY = ...` lalu `uvicorn ...` | `/readyz` 200 |
+| 3 | `npm run dev` di `api/` | `/readyz` 200 |
+| 4 | `npx expo start --web` di `app/` | halaman di :8081 |
 
 ## 9. Jalur B: Docker Compose
 
@@ -212,7 +208,7 @@ Buka `docker/.env` dan isi nilai berikut (jangan di-commit, jangan dibagikan):
 | --- | --- |
 | `MONGO_USER`, `MONGO_PASSWORD` | bebas, dipakai MongoDB dan `api` |
 | `JWT_SECRET` | string acak panjang, mis. hasil `[guid]::NewGuid().ToString("N")` |
-| `LLM_MODEL` | `qwen3:4b-instruct-2507-q4_K_M` |
+| `GROQ_API_KEY` | opsional di berkas; lebih aman diisi di terminal seperti bagian 5 sebelum `docker compose up` |
 
 Jalankan:
 
@@ -220,7 +216,7 @@ Jalankan:
 docker compose up --build
 ```
 
-Pertama kali, `llm-service` mengunduh model (beberapa menit) dan layanan lain menunggu sampai ia sehat. Setelah semua siap:
+Compose menjalankan `nlp-service` dengan `LLM_PROVIDER=groq`; `llm-service` tidak ikut jalan kecuali dengan `--profile ollama` (untuk mengulang eksperimen, bersama `$env:LLM_PROVIDER = "ollama"`). Setelah semua siap:
 
 | Layanan | Alamat |
 | --- | --- |
@@ -234,7 +230,7 @@ Pemeriksaan (terminal lain, di `docker/`):
 docker compose ps
 ```
 
-Semua layanan harus `healthy`. Berhenti: `docker compose down`. Hapus juga volume (termasuk model dan data Mongo): `docker compose down -v`.
+Semua layanan harus `healthy`. Berhenti: `docker compose down`. Hapus juga volume (data Mongo, Redis, MLflow): `docker compose down -v`.
 
 Melatih model terhadap MLflow milik Compose: sama seperti bagian 4, dengan `MLFLOW_TRACKING_URI=http://127.0.0.1:5001` di `model/.env`.
 
@@ -258,39 +254,50 @@ Bila `make` tidak tersedia di PowerShell, jalankan langsung: `docker compose -f 
 
 ## 11. Jalur C: Kubernetes (kind)
 
-Prasyarat: Docker Desktop menyala dengan cgroup v2, `docker/.env` sudah terisi (bagian 9), dan disk cukup (image `llm-service` berukuran 8,58 GB). Gunakan Git Bash atau WSL karena `Makefile` memakai perintah shell.
+Prasyarat: Docker Desktop menyala dengan cgroup v2, `docker/.env` sudah terisi (`MONGO_*`, `JWT_SECRET`; bagian 9), dan `make` tersedia (`winget install ezwinports.make`, atau Git Bash/WSL). Kunci Groq tidak perlu ada di `.env`.
 
-```bash
+```powershell
 make cluster
 make build WEB_API_URL=http://localhost/api
-make load
+make load SERVICES="api web nlp-service"
 make deploy OVERLAY=demo
+make groq-key
 make wait
 ```
 
 | Langkah | Fungsi |
 | --- | --- |
-| `make cluster` | Memeriksa cgroup v2, membuat kind 3 node, memasang ingress-nginx dan metrics-server |
-| `make build` | Membangun image `api`, `web`, `nlp-service`, `llm-service` |
-| `make load` | Memasukkan image ke node kind (tanpa registry) |
-| `make deploy` | Membuat Secret dari `docker/.env` lalu `kubectl apply -k k8s/overlays/<OVERLAY>` |
-| `make wait` | Menunggu semua workload Ready (`llm-service` paling lama) |
+| `make cluster` | Memeriksa cgroup v2, membuat kind 3 node, memasang ingress-nginx dan metrics-server. Lewati bila klaster `changxue` sudah ada (`kind get clusters`) |
+| `make build` | Membangun image `api`, `web`, `nlp-service`, `llm-service` (yang terakhir hanya dipakai overlay eksperimen) |
+| `make load` | Memasukkan image ke node kind (tanpa registry); `llm-service`, bila disertakan, hanya dimuat ke `changxue-worker` |
+| `make deploy` | Membuat Secret dari `docker/.env` (`mongodb-secret`, `api-secret`, `grafana-secret`) lalu `kubectl apply -k k8s/overlays/<OVERLAY>` |
+| `make groq-key` | Meminta kunci Groq secara tersembunyi, menyimpannya sebagai Secret `groq-secret`, dan me-restart `nlp-service` ([k8s/set-groq-key.ps1](../k8s/set-groq-key.ps1)) |
+| `make wait` | Menunggu semua workload Ready (`llm-service` dilewati bila tidak ada) |
 
-Overlay yang tersedia: `demo`, `s1`, `s2`, `s2-nt2`, `s3-1x4`, `s3-2x2`.
+Overlay `demo` memakai Groq, tidak memasang `llm-service`, dan ikut memasang Prometheus serta Grafana (`k8s/monitoring/`). Overlay `s1`, `s2`, `s2-nt2`, `s3-1x4`, `s3-2x2` memakai `llm-service` (Ollama) untuk mengulang eksperimen; jalankan `make load` dengan `llm-service` sebelum memakainya.
 
-Alamat setelah siap: web `http://localhost/`, API `http://localhost/api`, dokumentasi `http://localhost/api/docs`. Untuk demo dari perangkat lain, bangun dengan `WEB_API_URL=http://<ip-laptop>/api`.
+Alamat setelah siap:
+
+| Alamat | Isi |
+| --- | --- |
+| http://localhost/ | aplikasi web |
+| http://localhost/api/docs/ | Swagger API |
+| http://localhost/grafana/ | Grafana (admin/admin), folder dashboard ChangXue |
+| http://localhost/prometheus/ | Prometheus |
+
+Untuk demo dari perangkat lain, bangun dengan `WEB_API_URL=http://<ip-laptop>/api`.
 
 Pemeriksaan:
 
-```bash
+```powershell
 kubectl get pods,svc,deploy,hpa -n changxue
 ```
 
-Semua Pod `Running` dan `Ready`; HPA menampilkan target CPU, bukan `<unknown>`.
+Semua Pod `Running` dan `Ready`; HPA `nlp-service` menampilkan target CPU, bukan `<unknown>`. Bila `nlp-service` `0/1`, cek `/readyz`: `llm_service: false` berarti `make groq-key` belum dijalankan atau kuncinya ditolak.
 
 Versi yang sudah diuji: kind v0.33.0 dengan `kindest/node:v1.37.0`, ingress-nginx v1.12.1, metrics-server v0.9.2 (dengan `--kubelet-insecure-tls`). Nilai bawaan di `Makefile` berbeda; timpa dengan `make cluster KIND_NODE_IMAGE=kindest/node:v1.37.0 INGRESS_NGINX_URL=... METRICS_SERVER_URL=...`.
 
-Bila disk atau RAM tidak cukup untuk image `llm-service`, jalankan `llm-service` sebagai kontainer Docker di jaringan `kind` dan arahkan `OLLAMA_URL` milik `nlp-service` ke kontainer itu (cara ini dipakai pada eksperimen di laporan; QoS Pod tidak berlaku untuk kontainer tersebut).
+Bila sebelumnya overlay eksperimen pernah diterapkan, hapus sisa `llm-service` agar RAM tidak habis: `kubectl -n changxue delete deploy/llm-service svc/llm-service hpa/llm-service --ignore-not-found`.
 
 Membersihkan: `make undeploy OVERLAY=demo` menghapus workload, `make cluster-down` menghapus klaster.
 
@@ -298,7 +305,7 @@ Urutan demo untuk dosen ada di [demo.md](demo.md), ukuran image di [image-sizes.
 
 ## 12. Eksperimen sumber daya (opsional)
 
-Prasyarat: klaster kind dari bagian 11 sudah Ready dan k6 terpasang.
+Prasyarat: klaster kind dari bagian 11 sudah Ready dan k6 terpasang. Skenario `s1` sampai `s3` mengukur `llm-service` (Ollama); hasil di `experiments/results/` diambil dengan Ollama pada 20 Desember 2026. Dengan Groq, inferensi terjadi di luar klaster sehingga tidak tercatat pada cgroup.
 
 ```bash
 experiments/run-scenario-kind.sh      # satu skenario: k6 dan pengumpul cgroup
@@ -314,7 +321,7 @@ Skrip k6 ada di `experiments/k6/` (`translate-guest.js` untuk mode tamu), hasil 
 | Yang dijalankan | Cara berhenti |
 | --- | --- |
 | Terminal MLflow, `uvicorn`, `npm run dev`, `expo` | Ctrl+C di terminal masing-masing |
-| Ollama (`ollama serve`) | Ctrl+C, atau keluar dari aplikasi Ollama di baki sistem |
+| Ollama (bila dipakai) | Ctrl+C, atau keluar dari aplikasi Ollama di baki sistem |
 | MongoDB dan Redis (bagian 2) | `docker stop cx-mongo cx-redis` (hapus: `docker rm cx-mongo cx-redis`) |
 | Docker Compose | `docker compose down` di `docker/` |
 | Prometheus dan Grafana | `make down` di `mlops/` |
@@ -325,18 +332,22 @@ Skrip k6 ada di `experiments/k6/` (`translate-guest.js` untuk mode tamu), hasil 
 | Gejala | Penyebab dan perbaikan |
 | --- | --- |
 | `docker` pipe error | Docker Desktop belum menyala; jalankan lalu cek `docker version` |
-| `make: command not found` di PowerShell | Pakai Git Bash atau WSL, atau jalankan perintah di dalam `Makefile` secara langsung |
+| `make: command not found` di PowerShell | `winget install ezwinports.make`, buka terminal baru; atau pakai Git Bash/WSL |
+| `make cgroup-check` gagal `bukan cgroup v2` padahal `docker info` menunjukkan cgroup 2 | Sudah diperbaiki di `Makefile` (path MSYS dan nama busybox); tarik versi terbaru |
+| Impor gagal `NLP_BAD_REQUEST` | Groq menolak: model tidak tersedia untuk kunci itu (`404 ... does not exist`) atau kunci salah (401). Ganti `GROQ_MODEL` (bagian 5) |
 | Impor gagal `NLP_UNREACHABLE` atau `NLP_5XX` | `nlp-service` belum jalan atau belum Ready. Cek `/readyz` (bagian 6) dan mulai ulang `uvicorn` |
 | `ModuleNotFoundError: opencc` | Ulangi `pip install -e "nlp-service[train,dev]"` lalu mulai ulang `uvicorn` |
-| `LLM_TIMEOUT` atau `LLM_BAD_OUTPUT` | Model belum termuat atau CPU lambat. Cek `ollama ps`; coba lagi setelah model hangat |
+| `LLM_TIMEOUT` atau `LLM_BAD_OUTPUT` | Rate limit Groq (429), jaringan, atau keluaran model tidak sesuai format; job diulang otomatis. Dengan Ollama: model belum termuat, cek `ollama ps` |
 | `LYRICS_NOT_FOUND` | LRCLIB tidak punya lirik bersinkron untuk lagu itu; coba lagu lain |
 | `MLflow tidak aktif (URI kosong ...)` | `model/.env` belum dibuat (bagian 3) |
-| `/readyz` `nlp-service` 503 | `nlp-service/data/hsk_lgbm.txt` belum ada atau Ollama belum menjawab |
+| `/readyz` `nlp-service` 503 | `hsk_model: false`: `hsk_lgbm.txt` belum ada atau CRLF. `llm_service: false`: kunci Groq kosong atau ditolak |
+| `nlp-service` keluar dengan kode 139 | `hsk_lgbm.txt` berakhiran CRLF; hapus lalu `git checkout -- nlp-service/data/hsk_lgbm.txt`, bangun ulang image |
+| `kubectl`: `TLS handshake timeout`, scheduler `CrashLoopBackOff` | RAM VM WSL2 habis; hentikan kontainer di luar klaster dan sisa `llm-service`, atau naikkan `memory=` di `.wslconfig` |
 | Port 5000, 5001, atau 8000 sudah terpakai | Ada proses lama atau jalur A dan B jalan bersamaan; hentikan salah satu |
 | Pod `nlp-service` `OOMKilled` | Limit memori di bawah 416Mi; profil puncak sekitar 354 MiB |
 | Pod `nlp-service` restart berulang saat CPU dibatasi | Probe terlalu ketat; manifest saat ini memakai `timeoutSeconds: 5` |
-| Disk C: penuh saat membangun image | Image `llm-service` 8,58 GB; bebaskan ruang atau pakai kontainer terpisah (bagian 11) |
+| Disk C: penuh saat `kind load` | Berkas sementara ditulis ke `%TEMP%`; arahkan ke drive lain: `$env:TMP = "E:\tmp"; $env:TEMP = "E:\tmp"` |
 
 ## 15. Yang belum pernah dijalankan
 
-`docker compose up` penuh, image `web`, workflow `.github/workflows/images.yml`, overlay `s3-1x4` dan `s3-2x2`, `experiments/k6/mixed.js`, `experiments/collect.sh`, pipeline DVC, dan evaluasi level lagu (`model/eval_song_level.py`, butuh 30 lagu anotasi di `model/data/songs_annotated.jsonl`). Perkirakan perbaikan kecil pada percobaan pertama bagian-bagian itu.
+Impor lagu lengkap lewat aplikasi dengan Groq memakai `qwen/qwen3.8-27b`, evaluasi mutu terjemahan Groq (BLEU/chrF), load test dengan Groq, `docker compose up` penuh dengan Groq, workflow `.github/workflows/images.yml`, overlay `s3-1x4` dan `s3-2x2`, `experiments/k6/mixed.js`, `experiments/collect.sh`, pipeline DVC, dan evaluasi level lagu (`model/eval_song_level.py`, butuh 30 lagu anotasi di `model/data/songs_annotated.jsonl`). Perkirakan perbaikan kecil pada percobaan pertama bagian-bagian itu.

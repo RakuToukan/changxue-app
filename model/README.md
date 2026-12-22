@@ -1,20 +1,20 @@
 # Dokumentasi model (UAS Artificial Intelligence)
 
-Dua model dijalankan sendiri di cluster, tanpa API pihak ketiga: **Qwen3-4B-Instruct-2507** untuk terjemahan (di `llm-service`, Ollama) dan **LightGBM** untuk level kesulitan kata (di `nlp-service`). Kolom "Hasil" di bawah **belum terisi**: tidak ada angka yang boleh ditulis sebelum skrip evaluasi dijalankan dan tercatat di MLflow.
+**LightGBM** untuk level kesulitan kata dilatih tim dan dijalankan sendiri di `nlp-service`. Terjemahan sejak 21 Desember 2026 memakai **API Groq** (bawaan `qwen/qwen3.8-27b`, diatur lewat `GROQ_MODEL`). Sebelumnya terjemahan memakai **Qwen3-4B-Instruct-2507** yang dijalankan sendiri di `llm-service` (Ollama); model itu ditinggalkan karena menyerap sekitar 98% waktu impor dan RAM 3 sampai 4 GiB membuat klaster kind tidak stabil di laptop. Semua angka evaluasi terjemahan dan eksperimen sumber daya di repo ini masih berasal dari periode Ollama. Kolom "Hasil" di bawah **belum terisi**: tidak ada angka yang boleh ditulis sebelum skrip evaluasi dijalankan dan tercatat di MLflow.
 
 ## Model
 
-| | Terjemahan (utama) | Terjemahan (pembanding) | Klasifikasi level kata |
-| --- | --- | --- | --- |
-| Nama | Qwen3-4B-Instruct-2507, kuantisasi Q4_K_M | Qwen2.5-1.5B-Instruct | LightGBM multiclass (baseline: Logistic Regression) |
-| Sumber | Ollama Library `qwen3:4b-instruct-2507-q4_K_M`; bobot asli di Hugging Face `Qwen/Qwen3-4B-Instruct-2507` | Ollama Library `qwen2.5:1.5b-instruct`; Hugging Face `Qwen/Qwen2.5-1.5B-Instruct` | Dilatih sendiri oleh `model/train_hsk.py` |
-| Versi / digest | **isi digest setelah `ollama pull`** (`ollama show <tag>`) | isi digest | berkas `hsk_lgbm.txt`, run MLflow |
-| Lisensi | Apache-2.0 | Apache-2.0 | kode MIT (LightGBM); model milik tim |
-| Alasan | Mandarin kuat untuk ukuran 4B, muat di CPU dengan Q4 | Lebih cepat; dipakai bila Qwen3-4B melewati p95 5 dtk di 2 vCPU | Fitur tabular kecil; cepat di CPU; mudah dijelaskan (feature importance) |
-| Ukuran | ≈ 2,5 GB (verifikasi dengan `ollama list`) | ≈ 1 GB | < 5 MB |
-| RAM | ≈ 3 GB (requests `llm-service` S1: 2 GiB, limit 3 GiB; **ukur**) | ≈ 1,5 GB | < 100 MB |
+| | Terjemahan (dipakai, Groq) | Terjemahan (lama, Ollama) | Terjemahan (pembanding lama) | Klasifikasi level kata |
+| --- | --- | --- | --- | --- |
+| Nama | `qwen/qwen3.8-27b` lewat Groq | Qwen3-4B-Instruct-2507, kuantisasi Q4_K_M | Qwen2.5-1.5B-Instruct | LightGBM multiclass (baseline: Logistic Regression) |
+| Sumber | API Groq (OpenAI-compatible), `https://api.groq.com/openai/v1` | Ollama Library `qwen3:4b-instruct-2507-q4_K_M`; bobot asli di Hugging Face `Qwen/Qwen3-4B-Instruct-2507` | Ollama Library `qwen2.5:1.5b-instruct`; Hugging Face `Qwen/Qwen2.5-1.5B-Instruct` | Dilatih sendiri oleh `model/train_hsk.py` |
+| Versi / digest | dikelola Groq, tidak ada digest; ketersediaan model bergantung pada kunci (`GET /models`). `llama-3.3-70b-versatile` ditolak untuk kunci tim (404), sehingga dipilih `qwen/qwen3.8-27b` | **isi digest setelah `ollama pull`** (`ollama show <tag>`) | isi digest | berkas `hsk_lgbm.txt`, run MLflow |
+| Lisensi | bobot Qwen; pemakaian tunduk pada syarat layanan Groq (**periksa di halaman model Groq sebelum laporan**) | Apache-2.0 | Apache-2.0 | kode MIT (LightGBM); model milik tim |
+| Alasan | Keluarga Qwen yang sama, jauh lebih besar; uji dua baris: 0,6 dtk lewat Groq (Qwen3-4B di host: rata-rata 4,75 dtk/baris). Tidak membebani CPU dan RAM klaster | Mandarin kuat untuk ukuran 4B, muat di CPU dengan Q4 | Lebih cepat; dipakai bila Qwen3-4B melewati p95 5 dtk di 2 vCPU | Fitur tabular kecil; cepat di CPU; mudah dijelaskan (feature importance) |
+| Ukuran | tidak di sistem (di server Groq) | ≈ 2,5 GB (verifikasi dengan `ollama list`) | ≈ 1 GB | < 5 MB |
+| RAM | 0 di klaster | ≈ 3 GB (requests `llm-service` S1: 2 GiB, limit 3 GiB; **ukur**) | ≈ 1,5 GB | < 100 MB |
 
-Tag, ukuran, dan kebutuhan RAM di atas adalah perkiraan sebelum model ditarik dan diukur di laptop. Ganti dengan angka terukur.
+Mutu terjemahan Groq (BLEU/chrF pada FLORES-200) **belum diukur**: `model/eval_translate.py` masih memanggil Ollama. Tag, ukuran, dan kebutuhan RAM kolom Ollama di atas adalah perkiraan sebelum model ditarik dan diukur di laptop. Ganti dengan angka terukur.
 
 ## Data
 
@@ -76,17 +76,17 @@ Bila akurasi 6 level < 60%, laporkan ±1 dan versi 3 kelas (sudah dihitung oleh 
 
 ## Prompt
 
-`model/prompts/translate_v1.json`: system prompt, dua contoh few-shot, keluaran JSON dipaksa lewat parameter `format` Ollama (JSON schema dengan jumlah terjemahan = jumlah baris) dan divalidasi ulang; satu kali retry bila tidak valid. Perubahan prompt = berkas versi baru (`translate_v2.json`) dan `--prompt v2` agar hasil lama tetap bisa direproduksi.
+`model/prompts/translate_v1.json`: system prompt dan dua contoh few-shot, dipakai sama untuk Groq dan Ollama. Pada Ollama keluaran JSON dipaksa lewat parameter `format` (JSON schema dengan jumlah terjemahan = jumlah baris). Groq memakai mode JSON (`response_format: json_object`) yang tidak memeriksa schema, sehingga schema yang sama ditambahkan ke pesan system. Keduanya divalidasi ulang di `nlp-service`; satu kali retry bila tidak valid. Perubahan prompt = berkas versi baru (`translate_v2.json`) dan `--prompt v2` agar hasil lama tetap bisa direproduksi.
 
 ## Untuk Aldi dan Rakha
 
 | Hal | Nilai |
 | --- | --- |
 | Port | 8000 (`uvicorn nlp_service.main:app`) |
-| Probe | `/healthz` hidup; `/readyz` 200 bila model LightGBM termuat dan `llm-service` menjawab (model terdaftar), selain itu 503 |
-| Env | `OLLAMA_URL`, `OLLAMA_MODEL`, `NUM_THREAD`, `MLFLOW_TRACKING_URI`, `HSK_MODEL_ALIAS`, `HSK_MODEL_NAME`, `DATA_DIR`, `PROMPT_PATH`, `TRANSLATE_TIMEOUT` (60), `MAX_LINES` (200), `HSK_LOW_CONFIDENCE` (0,4) |
+| Probe | `/healthz` hidup; `/readyz` 200 bila model LightGBM termuat dan LLM siap (Groq: kunci diterima `GET /models`, hasil disimpan 60 dtk; Ollama: model terdaftar), selain itu 503 |
+| Env | `LLM_PROVIDER` (`groq`/`ollama`), `GROQ_API_KEY` (Secret `groq-secret`), `GROQ_MODEL`, `GROQ_URL`, `OLLAMA_URL`, `OLLAMA_MODEL`, `NUM_THREAD`, `MLFLOW_TRACKING_URI`, `HSK_MODEL_ALIAS`, `HSK_MODEL_NAME`, `DATA_DIR`, `PROMPT_PATH`, `TRANSLATE_TIMEOUT` (60), `MAX_LINES` (200), `HSK_LOW_CONFIDENCE` (0,4) |
 | Dependensi runtime | lihat `nlp-service/pyproject.toml`; paket `[train]` hanya untuk `model/`, tidak masuk image |
 | Startup | memuat kamus jieba, CC-CEDICT, model LightGBM sekali; belum diukur di kind |
 | Filesystem | hanya menulis ke `/tmp` (cache jieba); aman untuk `readOnlyRootFilesystem` |
-| Kode error | `LLM_TIMEOUT` → HTTP 504; `LLM_UNREACHABLE`, `LLM_5XX`, `LLM_BAD_OUTPUT` → 502 (worker `api` mengulang job); `MODEL_NOT_READY` → 503; baris > `MAX_LINES` → 413 |
-| Metrik khusus | `nlp_model_duration_seconds{model="qwen3-4b"\|"hsk-lgbm"}`, `nlp_llm_parse_failures_total`, `nlp_ollama_timeouts_total`, `nlp_llm_tokens_per_second`, plus metrik HTTP dari instrumentator |
+| Kode error | `LLM_TIMEOUT` → HTTP 504; `LLM_UNREACHABLE`, `LLM_5XX` (termasuk Groq 429), `LLM_BAD_OUTPUT` → 502 (worker `api` mengulang job); `LLM_BAD_REQUEST` (Groq 401/403/404) → 400, job langsung gagal dengan `NLP_BAD_REQUEST`; `MODEL_NOT_READY` → 503; baris > `MAX_LINES` → 413 |
+| Metrik khusus | `nlp_model_duration_seconds{model="groq"\|"qwen3-4b"\|"hsk-lgbm"}`, `nlp_llm_parse_failures_total`, `nlp_ollama_timeouts_total`, `nlp_llm_tokens_per_second`, plus metrik HTTP dari instrumentator |

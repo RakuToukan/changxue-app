@@ -2,14 +2,22 @@
 
 Panduan singkat untuk membuka aplikasinya di browser. Panduan lengkap (MLflow, melatih model, Kubernetes, monitoring): [panduan-menjalankan.md](panduan-menjalankan.md).
 
+Terjemahan memakai API Groq, jadi siapkan kunci dari https://console.groq.com/keys. Kunci cukup diisi di terminal, tidak perlu ditulis ke berkas:
+
+```powershell
+$env:GROQ_API_KEY = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'GROQ API key')).Password
+```
+
+Variabel ini hanya berlaku di terminal tempat ia diisi; jalankan `docker compose` (Cara A) atau `uvicorn` (Cara B) dari terminal yang sama.
+
 Jalankan setiap perintah satu per satu, satu blok untuk satu perintah. Menempel beberapa baris sekaligus membuat perintah menyatu dan gagal.
 
 ## Pilih satu cara
 
 | Cara | Kelebihan | Syarat |
 | --- | --- | --- |
-| A. Docker Compose | Satu perintah untuk semua layanan | Docker Desktop menyala, RAM WSL2 minimal 8 GB, ruang disk sekitar 15 GB |
-| B. Lokal | Lebih ringan, mudah memeriksa tiap bagian | Node.js 22, Python 3.11+, Docker (hanya untuk Mongo dan Redis), Ollama, yt-dlp |
+| A. Docker Compose | Satu perintah untuk semua layanan | Docker Desktop menyala, ruang disk sekitar 5 GB, kunci Groq |
+| B. Lokal | Lebih ringan, mudah memeriksa tiap bagian | Node.js 22, Python 3.11+, Docker (hanya untuk Mongo dan Redis), yt-dlp, kunci Groq |
 
 ## Cara A: Docker Compose
 
@@ -39,15 +47,14 @@ copy .env.example .env
 | --- | --- |
 | `MONGO_USER`, `MONGO_PASSWORD` | bebas |
 | `JWT_SECRET` | string acak panjang |
-| `LLM_MODEL` | `qwen3:4b-instruct-2507-q4_K_M` |
 
-5. Jalankan:
+5. Pastikan `$env:GROQ_API_KEY` sudah diisi di terminal ini (lihat atas), lalu jalankan:
 
 ```powershell
 docker compose up --build
 ```
 
-Pertama kali butuh beberapa menit: image dibangun dan model terjemahan (sekitar 2,5 GB) diunduh. Tunggu sampai log berhenti bergerak.
+Pertama kali butuh beberapa menit karena image dibangun. Tunggu sampai log berhenti bergerak.
 
 6. Buka **http://localhost:8080**. API ada di http://localhost:5000 (dokumentasi di `/docs`).
 
@@ -71,15 +78,7 @@ docker run -d --name cx-mongo -p 27017:27017 mongo:7
 docker run -d --name cx-redis -p 6379:6379 redis:7-alpine
 ```
 
-2. Model terjemahan. Bila Ollama belum berjalan, jalankan di terminal sendiri:
-
-```powershell
-ollama pull qwen3:4b-instruct-2507-q4_K_M
-```
-
-```powershell
-ollama serve
-```
+2. Kunci Groq: isi `$env:GROQ_API_KEY` di terminal yang nanti menjalankan `nlp-service` (lihat bagian atas).
 
 3. Pasang dependensi Python dan siapkan data serta model level kata (sekali saja):
 
@@ -99,7 +98,11 @@ python model/fetch_data.py
 python model/train_hsk.py
 ```
 
-4. `nlp-service` (terminal sendiri):
+4. `nlp-service` (terminal sendiri, yang sudah berisi `$env:GROQ_API_KEY`):
+
+```powershell
+$env:LLM_PROVIDER = "groq"
+```
 
 ```powershell
 python -m uvicorn nlp_service.main:app --host 127.0.0.1 --port 8000
@@ -147,7 +150,7 @@ npx expo start --web
 
 1. Di layar Lagu, tekan **Tambah lagu**.
 2. Tempel tautan YouTube lagu Mandarin yang liriknya ada di LRCLIB, lalu tekan **Impor**.
-3. Status job bergerak: Dalam antrean, Mengambil lirik, Menganalisis kata, Menerjemahkan, selesai. Menerjemahkan satu lagu bisa memakan beberapa menit di CPU.
+3. Status job bergerak: Dalam antrean, Mengambil lirik, Menganalisis kata, Menerjemahkan, selesai.
 4. Buka lagu yang selesai untuk melihat pinyin, level HSK, dan terjemahan per baris. Kategori lagu: Mudah, Sedang, atau Sulit.
 
 ## Bila gagal
@@ -158,7 +161,9 @@ npx expo start --web
 | `cd : Cannot find path ...\docker\docker` | Sudah berada di folder `docker`; jangan `cd docker` dua kali |
 | `Copy-Item : A positional parameter cannot be found` | Perintah menyatu karena ditempel bersamaan; jalankan satu per satu |
 | Impor gagal `NLP_UNREACHABLE` atau `NLP_5XX` | `nlp-service` belum Ready; cek `/readyz` di port 8000 |
-| Impor gagal `LLM_TIMEOUT` atau `LLM_BAD_OUTPUT` | Model belum termuat; coba lagi setelah beberapa menit |
+| Impor gagal `NLP_BAD_REQUEST` | Groq menolak: kunci salah atau model tidak tersedia untuk kunci itu. Lihat log `nlp-service`; ganti `GROQ_MODEL` bila perlu |
+| Impor gagal `LLM_TIMEOUT` atau `LLM_BAD_OUTPUT` | Rate limit Groq atau jaringan; job diulang otomatis, coba lagi sebentar kemudian |
+| `/readyz` `nlp-service` 503 dengan `llm_service: false` | `GROQ_API_KEY` kosong di terminal yang menjalankan `nlp-service` atau Compose |
 | Impor gagal `LYRICS_NOT_FOUND` | LRCLIB tidak punya lirik bersinkron untuk lagu itu; coba lagu lain |
 | Port 5000 atau 8000 terpakai | Hentikan proses lama, dan jangan jalankan Cara A dan B bersamaan |
 

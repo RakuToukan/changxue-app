@@ -1,4 +1,6 @@
 # Seluruh sistem lokal: cd docker; cp .env.example .env; docker compose up --build
+# Terjemahan memakai Groq: isi GROQ_API_KEY di .env, atau set di shell sebelum `docker compose up` (lihat README).
+# Ollama lokal (llm-service) hanya untuk mengulang eksperimen Bab IV: LLM_PROVIDER=ollama docker compose --profile ollama up
 name: changxue
 services:
   mongodb:
@@ -16,10 +18,11 @@ services:
     volumes: ["redis-data:/data"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 12 }
   llm-service:
+    profiles: [ollama]   # tidak jalan kecuali --profile ollama
     build: { context: .., dockerfile: docker/llm-service.Dockerfile, args: { VERSION: dev } }
     image: changxue/llm-service:dev
     environment:
-      LLM_MODEL: ${LLM_MODEL:?isi di docker/.env}
+      LLM_MODEL: ${LLM_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
       NUM_THREAD: ${NUM_THREAD:-}
     # entrypoint, bukan command: image ollama/ollama punya ENTRYPOINT ["/bin/ollama"], jadi `command` hanya jadi argumen
     # untuk ollama dan gagal dengan `unknown command "sh"`. (Di k8s, `command` memang menimpa ENTRYPOINT.)
@@ -31,11 +34,13 @@ services:
     build: { context: .., dockerfile: docker/nlp-service.Dockerfile }
     image: changxue/nlp-service:dev
     environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
       OLLAMA_URL: http://llm-service:11434
       OLLAMA_MODEL: changxue
     # Hanya untuk laptop sendiri: Swagger di http://127.0.0.1:8000/docs. api memakai alamat internal nlp-service:8000.
     ports: ["127.0.0.1:8000:8000"]
-    depends_on: { llm-service: { condition: service_healthy } }
     restart: unless-stopped
     # GET /healthz di port 8000. Image slim tidak punya curl, jadi pakai python.
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"], interval: 10s, timeout: 5s, retries: 6, start_period: 20s }

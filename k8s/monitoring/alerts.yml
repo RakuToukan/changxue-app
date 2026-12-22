@@ -1,0 +1,23 @@
+groups:
+  - name: api
+    rules:
+      - alert: ApiHighErrorRate
+        expr: sum(rate(http_request_errors_total[2m])) / sum(rate(http_requests_total[2m])) > 0.05
+        for: 2m
+      - alert: ApiTranslateP95Slow
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route="/translate/line"}[2m]))) > 5
+        for: 2m
+      - alert: ImportQueueBacklog
+        expr: import_queue_length{state="waiting"} > 20
+        for: 5m
+  - name: nlp-service
+    rules:
+      - alert: NlpTranslateP95Slow
+        expr: histogram_quantile(0.95, sum by (le) (rate(nlp_model_duration_seconds_bucket{model="qwen3-4b"}[5m]))) > 5
+        for: 5m
+      - alert: NlpLlmParseFailures
+        expr: rate(nlp_llm_parse_failures_total[5m]) / rate(nlp_llm_requests_total[5m]) > 0.05
+        for: 5m
+      - alert: NlpOllamaTimeouts
+        expr: increase(nlp_ollama_timeouts_total[5m]) > 0
+        for: 1m
