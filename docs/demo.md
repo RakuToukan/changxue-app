@@ -1,66 +1,198 @@
-# Demo uji langsung (urutan dosen)
+# Panduan perintah demo
 
-Latih dua kali berturut-turut sebelum presentasi. Prasyarat: `make cluster`, `make build`, `make load SERVICES="api web nlp-service"`, `make deploy OVERLAY=demo`, dan `make groq-key` sudah selesai dan semua pod `Ready`. Overlay `demo` memakai Groq untuk terjemahan dan tidak memasang `llm-service`.
+Semua perintah untuk **PowerShell**, dijalankan dari root repo (`changxue-app/`). Jalankan satu blok sekaligus. Perintah yang berjalan terus (`-w`, `-f`) dihentikan dengan Ctrl+C.
 
-## 1. Status cluster
-```bash
+Siapkan dua terminal, **A** (memantau) dan **B** (menjalankan perintah), serta tab browser:
+
+| Tab | Alamat |
+| --- | --- |
+| Aplikasi | http://localhost/ |
+| Swagger API | http://localhost/api/docs/ |
+| Grafana (admin/admin, folder ChangXue) | http://localhost/grafana/ |
+| Prometheus targets | http://localhost/prometheus/targets |
+
+Port 80 hanya terbuka di `127.0.0.1`, jadi demo dilakukan dari laptop klaster, bukan dari HP atau laptop lain.
+
+## 0. Persiapan (30 menit sebelum demo)
+
+Nyalakan Docker Desktop dan tunggu *Engine running*. Bila node belum jalan, nyalakan control-plane **lebih dulu**, karena ia harus mendapat IP `172.18.0.2`:
+
+```powershell
+docker start changxue-control-plane
+```
+```powershell
+docker start changxue-worker changxue-worker2
+```
+```powershell
+kubectl config use-context kind-changxue
+```
+```powershell
+make wait
+```
+
+Periksa:
+
+- [ ] `kubectl get nodes`: 3 node `Ready`
+- [ ] `kubectl get pods -n changxue`: semua `1/1 Running`
+- [ ] `kubectl get hpa -n changxue`: target berupa angka (bukan `<unknown>`) dan `REPLICAS` 1
+- [ ] Keempat tab browser terbuka
+- [ ] Laptop tersambung internet (terjemahan memakai Groq, lirik dari LRCLIB)
+- [ ] Satu tautan lagu cadangan yang sudah pasti ada di LRCLIB
+
+Kuota Groq gratis 100 permintaan per hari, sekitar 4 per lagu 40 baris. Jangan habiskan untuk latihan pada hari demo, dan jangan memakai skrip k6 di `experiments/k6/`: semuanya memanggil terjemahan.
+
+## 1. Aplikasi dari input sampai output
+
+Di http://localhost/:
+
+1. **Tambah lagu**, tempel tautan YouTube, **Impor lagu**.
+2. Tunjukkan tahapnya: antrean, ambil lirik, analisis kata, terjemahkan, selesai.
+3. Buka lagunya: pinyin, warna level HSK, terjemahan.
+4. Tab **Deck**, lalu mulai sesi belajar.
+
+Bila impor tertahan batas per menit Groq (bisa sekitar 30 detik), lanjutkan dengan lagu yang sudah berstatus siap.
+
+## 2. Status klaster
+
+```powershell
+kubectl get nodes
+```
+```powershell
 kubectl get pods,svc,deploy,hpa -n changxue
 ```
-Semua `Running` dan `Ready`. HPA menampilkan target CPU (bukan `<unknown>`; bila `<unknown>`, metrics-server belum siap atau `requests.cpu` kosong).
-
-## 2. Self-healing
-```bash
-kubectl get pods -n changxue -w            # terminal A
-kubectl delete pod -n changxue -l app.kubernetes.io/name=api   # terminal B
-```
-Pod baru muncul otomatis dan kembali `Ready`. Lanjut: mulai impor lagu, hapus pod `api` di tengah job, lalu tunjukkan job selesai oleh pod baru (lock BullMQ kedaluwarsa dan job diambil ulang). Log shutdown:
-```bash
-kubectl logs -n changxue deploy/api | grep -E "shutdown|worker"
+```powershell
+kubectl get configmap,secret,ingress,pvc -n changxue
 ```
 
-## 3. HPA bereaksi
-```bash
-kubectl get hpa -n changxue -w                # terminal A
-# terminal B, dari mesin LAIN (bukan laptop cluster):
-k6 run -e API_URL=http://<ip-laptop>/api experiments/k6/translate.js
-```
-Replika `nlp-service` naik saat CPU > 70%. Siapkan versi singkat (`-e DURATION=2m -e VUS=20`).
+Jelaskan: tiap layanan punya Deployment atau StatefulSet dan Service sendiri. `get secret` hanya menampilkan nama; jangan tampilkan isinya (`-o yaml`).
 
-## 4. Dockerfile
-Tunjukkan `docker/api.Dockerfile`: multi-stage, `USER node`, `tini`, tanpa `.env`/secret. Bukti non-root:
-```bash
+Probe liveness dan readiness:
+
+```powershell
+kubectl describe deploy api nlp-service web -n changxue | Select-String "^Name:|Liveness|Readiness|Startup"
+```
+
+## 3. Self-healing dan graceful shutdown
+
+Terminal A, ikuti log **sebelum** pod dihapus (log pod yang terhapus tidak bisa dibuka lagi):
+
+```powershell
+kubectl logs -n changxue -f deploy/api
+```
+
+Terminal B:
+
+```powershell
+kubectl delete pod -n changxue -l app.kubernetes.io/name=api
+```
+```powershell
+kubectl get pods -n changxue -l app.kubernetes.io/name=api
+```
+
+Hasil: terminal A menampilkan `shutdown start` (SIGTERM), `worker drained`, `shutdown done`. Terminal B menampilkan pod bernama baru dengan `AGE` beberapa detik dan `1/1`.
+
+## 4. HPA
+
+Terminal A:
+
+```powershell
+kubectl get hpa nlp-service -n changxue -w
+```
+
+Terminal B (beban 60 detik ke `/v1/analyze`, model LightGBM; tidak memakai kuota Groq):
+
+```powershell
+python experiments/hpa_test.py --demo
+```
+
+Hasil: CPU melewati 70% dan `REPLICAS` bertambah. Replika baru turun lagi sekitar 5 menit setelah beban berhenti, itu perilaku bawaan HPA.
+
+Tanpa `--demo`, skrip berjalan 180 detik dan **menimpa** `experiments/results/hpa-test.txt`, data yang dikutip di laporan.
+
+## 5. Bukti konsep sistem operasi
+
+**cgroup v2: limit CPU dan memori dari manifest**
+
+```powershell
+kubectl exec -n changxue deploy/api -- cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max
+```
+
+`100000 100000` = 1 CPU; `536870912` = 512 MiB.
+
+**CPU throttling (CFS)**, paling jelas setelah langkah 4:
+
+```powershell
+kubectl exec -n changxue deploy/nlp-service -- cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/cpu.stat
+```
+
+`50000 100000` = 0,5 CPU. `nr_throttled` dibanding `nr_periods` adalah porsi periode saat proses ditahan karena kuotanya habis.
+
+**Pemakaian memori dan kejadian OOM**
+
+```powershell
+kubectl exec -n changxue deploy/nlp-service -- cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.events
+```
+
+**Proses, PID 1, dan pengguna non-root**
+
+```powershell
 kubectl exec -n changxue deploy/api -- id
-kubectl exec -n changxue deploy/api -- cat /proc/1/comm      # tini
+```
+```powershell
+kubectl exec -n changxue deploy/api -- cat /proc/1/comm
 ```
 
-## 5. Image di GHCR dan ukurannya
-Buka halaman package di GitHub, lalu tampilkan `docs/image-sizes.md`.
+`uid=1000(node)` dan `tini`, yang meneruskan SIGTERM ke Node.
 
-## 6. Model AI dan monitoring
-Model yang berjalan di klaster adalah LightGBM di dalam `nlp-service`; terjemahan memakai Groq.
-```bash
+**Kelas QoS dan pemakaian nyata**
+
+```powershell
+kubectl get pods -n changxue -o custom-columns=POD:.metadata.name,QOS:.status.qosClass
+```
+```powershell
+kubectl top pods -n changxue
+```
+
+## 6. Docker
+
+```powershell
+docker images "changxue/*"
+```
+```powershell
+Get-Content docker/api.Dockerfile
+```
+
+Tunjukkan dua `FROM` (multi-stage), `USER node`, `ENTRYPOINT` tini, dan tidak ada secret. Ukuran tercatat di [image-sizes.md](image-sizes.md). Bila image sudah dipublikasikan, buka juga halaman paket GHCR.
+
+## 7. Model AI dan MLOps
+
+```powershell
 kubectl exec -n changxue deploy/nlp-service -- python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/readyz').read())"
 ```
-Harus `{"hsk_model":true,"llm_service":true}`. Lalu buka http://localhost/grafana/ (folder ChangXue: dashboard `api` dan `nlp-service dan model`) untuk latensi, jumlah request, dan tingkat error, serta http://localhost/prometheus/ → Status → Targets.
 
-## Bukti cgroup untuk bab OS (Rakha)
-```bash
-kubectl exec -n changxue deploy/api -- sh -c 'cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max'
-kubectl get pod -n changxue -l app.kubernetes.io/name=api -o jsonpath='{.items[0].status.qosClass}'
-```
+`hsk_model` adalah LightGBM yang berjalan di dalam klaster; `llm_service` adalah API Groq untuk terjemahan.
 
-## Checklist sebelum latihan
-- [ ] `make cgroup-check` mencetak `cgroup2fs`
-- [ ] `make lint` lolos (semua overlay ter-build)
-- [ ] `docker/.env` ada; `kubectl get nodes` 3 node `Ready`
-- [ ] `make groq-key` sudah dijalankan; `make wait` selesai (semua workload Ready; `llm-service` tidak ada di overlay `demo`)
-- [ ] Grafana http://localhost/grafana/ dan Prometheus http://localhost/prometheus/ terbuka
-- [ ] `kubectl top pods -n changxue` menampilkan angka; `kubectl get hpa -n changxue` target bukan `<unknown>`
-- [ ] Mesin kedua untuk k6 sudah terpasang dan bisa menjangkau `http://<ip-laptop>/api`
-- [ ] Halaman paket GHCR dan `docs/image-sizes.md` sudah terbuka di tab browser
+- Grafana, folder ChangXue: latensi, jumlah request, tingkat error.
+- Prometheus targets: `api` dan `nlp-service` berstatus UP.
 
-## Log latihan (syarat selesai: dua kali berturut-turut lancar)
-| Latihan | Tanggal | Langkah 1-5 lancar? | Masalah / catatan | Durasi |
+## Bila ada masalah saat demo
+
+| Gejala | Tindakan |
+| --- | --- |
+| `kubectl`: `connection refused` | `docker ps -a`; nyalakan node sesuai langkah 0 |
+| `docker start changxue-control-plane` gagal `Address already in use` | IP-nya terpakai worker: `docker stop changxue-worker changxue-worker2`, nyalakan control-plane, lalu kedua worker |
+| `TLS handshake timeout` atau sangat lambat | RAM habis; tutup aplikasi lain dan matikan Kubernetes bawaan Docker Desktop (Settings, Kubernetes) |
+| `api` `CrashLoopBackOff` dengan `EAI_AGAIN` setelah klaster baru menyala | DNS belum siap; tunggu sekitar 1 menit, pulih sendiri |
+| `nlp-service` `0/1`, `llm_service: false` | Kunci ditolak atau internet putus; `make groq-key` |
+| Impor gagal `NLP_5XX` | Batas per menit Groq; tunggu 1 menit lalu ulangi |
+| Impor gagal `NLP_BAD_REQUEST` | Kuota harian Groq habis atau model ditolak; pakai lagu yang sudah siap |
+| Impor gagal `LYRICS_NOT_FOUND` | Lagu tidak ada di LRCLIB; pakai tautan cadangan |
+
+Jangan jalankan saat demo: `docker container prune`, `docker volume prune`, `make cluster-down`, `docker compose down -v`.
+
+## Log latihan (dua kali berturut-turut lancar)
+
+| Latihan | Tanggal | Langkah 1-7 lancar? | Masalah / catatan | Durasi |
 | --- | --- | --- | --- | --- |
 | 1 | | | | |
 | 2 | | | | |
